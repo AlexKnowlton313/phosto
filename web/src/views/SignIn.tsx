@@ -44,7 +44,7 @@ export function SignIn({
   return (
     <form className="shell stack" onSubmit={submit}>
       <div>
-        <h1>Phosto</h1>
+        <h1>Photos</h1>
         <p className="note">
           {challenge
             ? 'Choose a password to finish setting up this account.'
