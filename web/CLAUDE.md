@@ -1,0 +1,136 @@
+# web/
+
+Admin UI and the public share view. The always-loaded `CLAUDE.md` at the repo
+root covers the three S3 prefixes, the landmines, and the data model — read it
+first.
+
+## Working on the frontend
+
+`npm run dev --workspace web` works against the deployed stack: `vite.config.ts`
+proxies `/api` and `/f` to it and rewrites the image cookie's domain to localhost,
+which is the only way those cookies survive the hop. Open a real `/s/<token>` to
+work on the share view.
+
+Test the lightbox at full derivative size (400 / 2400). A downscaled stand-in is
+what hid the `max-height` bug the landmines list names.
+
+**`RollView`'s pending-frame poll has a ceiling and must keep one** —
+`usePendingPoll`, `POLL_ROUNDS` × `POLL_MS`, two minutes. It re-reads the whole library each round,
+so a frame that can never develop turned an open tab into ~900 `listLibrary`
+calls an hour: at 835 frames that is roughly the entire gallery's monthly cost
+per day, and most of the Lambda free tier the rest of the app shares. When it
+lapses the sheet says so and offers *Check again* rather than a spinner that
+lies, and `ContactSheet` flips the cell from DEVELOPING to STUCK at the same
+two minutes, off `uploadedAt`.
+
+`/s/<token>` is the only client-side route. `App.tsx` matches it before touching
+Cognito, so a share viewer never loads the auth path; everything else is the admin
+UI behind sign-in.
+
+`Admin.tsx` is a shell and holds only the folder list and which roll is open
+(`location.hash`, read through `useSyncExternalStore`). Everything else belongs
+to one of two views it picks between — `RollIndex` (the roll tiles, sign-out, and
+the app's only upload) or `RollView` (one contact sheet), with `SharePanel` and
+`SelectionBar` under the latter. **`RollView` is mounted per roll** —
+`key={folderId}` — so leaving a roll throws its sheet, selection, open frame and
+status line away instead of unsetting them one at a time; there is no
+folder-changed reset effect to keep in step with the state it resets.
+
+The admin is folder-first with **All photos** as the first entry in the roll list.
+That entry is a pseudo-roll: `LIBRARY_ID` (`'all'`) is not a folder id the server
+knows, so `Admin.tsx` synthesises a `FolderView` for it and `isLibrary` gates
+everything a real roll has and it doesn't — rename, share, cover, delete roll, and
+Remove from roll. *Add to roll* works from both. Upload is on neither: it lives on
+the roll index, above both of them, because a frame arrives in the library.
+
+**The filter row is All photos only** (`SheetFilters`, predicates in
+`components/filters.ts`). Filename, camera, month, *has RAW* and *undeveloped* are
+pure client-side passes over `photos` — the library payload already carries every
+field, so none of them costs a byte. *In no roll* is the one exception and the
+reason `GET /api/memberships` exists; its checkbox stays **disabled until the
+memberships land**, because with an absent map every frame reads as unfiled and the
+whole library would flash up as the answer.
+
+The filtered list is `visible`, and it is what `EdgeHeader`, `ContactSheet` and
+`Lightbox` all receive — so frame numbers run one-based over what is printed on the
+sheet, which is how a contact sheet works. `SelectionBar` gets the **unfiltered**
+`photos` instead: a selection survives a filter change, and the bar has to resolve
+a selected id that is currently hidden. Filters live in `RollView` state and die
+with it, since `RollView` is mounted per roll.
+
+An empty sheet has two meanings and `EmptySheet` keeps them apart: filters that
+exclude everything must not render as "No photos yet" over a full library.
+
+**Throwing a photograph away is an All photos action only.** A roll offers
+"Remove from roll"; All photos offers "Move to trash" — never both, in the
+selection bar or in the lightbox. Inside a roll "get rid of this" nearly always
+means "take it out of this roll"; from All photos there is no roll it could have
+meant instead. Neither one loses a negative now, so neither is safelight red;
+both confirm, because both take a frame out of rolls it was in.
+
+**Trash is the second pseudo-roll**, beside *All photos* in the roll list and on
+the same terms — `TRASH_ID` (`'trash'`) is not a folder id the server knows, and
+`Admin.tsx` synthesises a `FolderView` for it. `RollView` gates on `isRoll`
+(`!isLibrary && !isTrash`) for everything only a real roll has: rename, note,
+sort order, share, delete roll. The trash reads `/api/trash`, applies no
+filters, keeps its thrown-away order, and does not poll for pending frames —
+nothing in the bin is developing. Its `SelectionBar` returns early with two
+buttons of its own: *Restore*, and *Destroy permanently* in safelight red. That
+red is now the only one in the app that can lose a photograph.
+
+Every question the admin asks goes through `useDialog()`
+(`components/Dialog.tsx`) — a native `<dialog>` + `showModal()`, so the focus
+trap, Esc and the top layer come from the platform and it needs no z-index to
+sit over the lightbox. No `window.confirm`/`prompt` anywhere: they cannot be
+styled, and — the part that bit — a `showModal()` dialog does *not* stop keydown
+reaching window listeners the way `confirm()` froze the page, so the window
+handlers (`Lightbox`'s arrows, `useSelection`'s Escape) check `modalOpen()` or
+one Escape cancels the dialog *and* clears the selection under it.
+
+The lightbox is a `<dialog>` too, which is why `modalOpen()` matches
+`dialog.modal[open]` and not every open dialog — it must not report *itself* as
+the thing holding the keyboard, or its own arrow keys sit behind that check. It
+never closes itself directly: the button calls `close()`, and a single `close`
+listener is what tells React, so Esc, the button and the backdrop all leave the
+same way. Its CSS undoes the UA's dialog box — border, padding, auto margins and
+a `fit-content` size that would otherwise shrink the overlay to the image.
+
+**Getting *into* a selection is not a `SelectionBar` job** — the bar only exists
+once something is selected. The checkmark on a cell is the way in, *Select all* is
+in `RollView`'s toolbar beside *All rolls*, and it takes `visible` rather than
+`photos`: it selects what is printed on the sheet. Shift-click ranges from the
+last frame toggled, and it only ever **adds** — the anchor is wherever the last
+click landed, so a range that could also deselect would make one gesture mean two
+things. `ContactSheet` passes the sheet's ids as `order` on a shift-click only, so
+`useSelection` never has to know what is on the sheet.
+
+Selection actions live in `SelectionBar` (`.toolbar-footer`), a sticky bar at the
+foot of the sheet, not in the roll toolbar — they act on the selection, not the
+roll. `batching` is owned by `RollView` and passed down, so the roll toolbar
+greys out with the bar: leaving the roll mid-delete is not on offer. It is
+sticky rather than fixed so it reserves its own space and cannot cover the last
+row, which is why `#root` is `min-height: 100%` and not `height`: a sticky
+element is clamped to its containing block, and a 100vh-tall root would let the
+bar scroll away.
+
+The web bundle holds no account-specific values: CDK writes `config.json` into the
+bucket at deploy time via `Source.jsonData`, and `loadConfig()` fetches it at
+startup. Moving pool IDs or the domain into `VITE_` env vars would put them back in
+the bundle and make every redeploy a rebuild.
+
+Port 5173 is not just a vite default here — `http://localhost:5173` is allow-listed
+in both the bucket's CORS rule and the HTTP API's `corsPreflight` in
+`phosto-stack.ts`, which is what lets `vite dev` talk to the deployed API. Changing
+the dev port means changing both.
+
+Design direction is a **contact sheet under a darkroom safelight**: uniform 3:2
+cells, frame numbers, a folder header set like film edge-printing. Amber
+(`--amber`) means negatives/RAW and nothing else; safelight red (`--safelight`) is
+destructive actions only. Keep accents doing exactly one job.
+
+## Imports
+
+`functions/` is `module: NodeNext`, so relative imports must carry a `.js`
+extension even though the sources are `.ts` — `import * as db from
+'../shared/db.js'`. `web/` uses `moduleResolution: bundler` and does the opposite,
+so don't copy an import style between the two.
