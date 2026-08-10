@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   adminApi,
+  FAVORITES_ID,
   LIBRARY_ID,
   TRASH_ID,
   type AppConfig,
@@ -47,6 +48,10 @@ export function Admin({
   // Trash is the second one, on the same terms. It reads a different route and
   // its selection does different things, but it is still a contact sheet.
   const isTrash = folderId === TRASH_ID;
+  // Favourites is the third, and the thinnest: the same library read, narrowed
+  // to the frames carrying `favoritedAt`. It is not a folder for the same
+  // reason the other two are not — nothing on the server is keyed by it.
+  const isFavorites = folderId === FAVORITES_ID;
 
   // The signed cookies, not the JWT, are what let the browser load images.
   // Sequential on purpose: cover thumbnails render as soon as the folders land,
@@ -83,7 +88,9 @@ export function Admin({
     ? { folderId: LIBRARY_ID, name: 'All photos', createdAt: '', photoCount: 0 }
     : isTrash
       ? { folderId: TRASH_ID, name: 'Trash', createdAt: '', photoCount: 0 }
-      : folders?.find((f) => f.folderId === folderId);
+      : isFavorites
+        ? { folderId: FAVORITES_ID, name: 'Favorites', createdAt: '', photoCount: 0 }
+        : folders?.find((f) => f.folderId === folderId);
 
   if (!current) {
     // A reload with a hash arrives before the folder list does; don't flash the
@@ -119,6 +126,7 @@ export function Admin({
       folder={current}
       isLibrary={isLibrary}
       isTrash={isTrash}
+      isFavorites={isFavorites}
       folders={folders}
       onFolderUpdated={(folder) =>
         setFolders((prev) => prev?.map((f) => (f.folderId === folder.folderId ? folder : f)))

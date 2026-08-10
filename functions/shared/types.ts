@@ -58,6 +58,17 @@ export interface Photo {
    * Rolls deleted in the meantime are skipped on the way out.
    */
   wasIn?: string[];
+  /**
+   * Picked out by the owner, and when. Absent means not a favourite — the same
+   * shape as `deletedAt`, and for the same reason: a flag on the photograph
+   * rather than membership of a folder, because a favourite is not a roll. A
+   * roll would read as *filed* to the unfiled filter, would be renameable and
+   * deletable, and would cost a transaction and a `photoCount` bump per heart.
+   *
+   * It is also the only field the public homepage reads, so nothing about it is
+   * owner-private except the list itself, which the owner curates.
+   */
+  favoritedAt?: string;
   /** Populated from EXIF when available — shown in the lightbox. */
   camera?: string;
   lens?: string;

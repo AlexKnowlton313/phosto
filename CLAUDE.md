@@ -6,7 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Self-hosted photo gallery on AWS. One library of photographs; folders are sets of
 pointers into it, so a frame can be in several rolls or none. Unlisted share links
-per roll, RAW files owner-only. Live at `photos.alex-knowlton.com`, single admin,
+per roll, RAW files owner-only. The homepage is a wall of favourites — signed
+thumbnails, no captions, nothing clickable — and the sign-in form is a link at
+the foot of it. Live at `photos.alex-knowlton.com`, single admin,
 ~$0.29/month all-in — of which ~$0.20 is storage once RAW ages into Glacier IR
 (`COSTS.md`).
 
@@ -103,6 +105,14 @@ CloudFront's free 1000 paths/month. The API holds
 `cloudfront:CreateInvalidation` for this; the distribution id travels through SSM
 because `Distribution → HttpApi → ApiFunction` means an env var or an ARN-scoped
 grant would close a CloudFormation cycle.
+
+The homepage is minted the same way, and is the third caller of `signObjectUrl`:
+`GET /api/favorites` is unauthenticated, filters `listLibrary` on `favoritedAt`,
+and returns **one signed thumb URL per frame and nothing else** — no basename, no
+EXIF, no `large`, no download route. It does not go through `presentPhoto`
+deliberately: the frames are not clickable, so signing `large` would be half the
+RSA work spent on a URL nobody can reach. Same 12h `SHARE_TTL`, same capability
+model, same caveat below about a URL outliving the record.
 
 The cover is a third route to the same bytes: `/s/<token>/og.webp` streams it at
 2400px with **no cookie at all** and is edge-cached for `PREVIEW_TTL`, so
@@ -219,6 +229,21 @@ lists every photo, and `gsi1pk = FOLDER#<id>` holds both that folder's shares
 (`SHARE#…`) and its photos (`PHOTO#…`) — two `begins_with` queries on one
 partition. `LIB` is a single partition; at 835 photos that is one page, and the
 `ponytail:` comment on `LIBRARY_PK` names the upgrade path.
+
+**A favourite is a flag on the photograph, not a roll.** `favoritedAt` sits on
+the photo record beside `deletedAt`, and the Favourites view is `listLibrary`
+filtered on it — no folder, no membership, no `photoCount` to keep honest. A
+"Favourites" *roll* was the obvious alternative and is wrong three ways: a
+favourited frame would read as filed to the *In no roll* filter, the roll would
+be renameable, shareable and deletable (deleting it silently clears every
+heart), and each toggle would cost a transaction instead of one `UpdateItem`.
+The flag also rides along in every admin photo payload, which is what makes the
+♥ badge on a frame in any other roll cost no extra request.
+
+ponytail: the public list is a filtered read of the whole `LIB` partition,
+uncached, on an unauthenticated route — ~27 RRU and one signature per favourite
+per visit. Put a short CloudFront cache on `/api/favorites` if crawlers ever make
+that a number worth naming.
 
 A trashed photo keeps `gsi1pk = LIB`: `listLibrary` and `listTrash` are the same
 query with opposite filters on `deletedAt`, so the trash costs no second

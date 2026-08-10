@@ -13,6 +13,9 @@ export interface PhotoView {
   /** Set only on a frame in the trash. Absent everywhere else, so it doubles as
    * "is this in the bin". */
   deletedAt?: string;
+  /** Picked out by the owner, and when. Admin payloads only — a share viewer is
+   * never told which frames are favourites. Absent means it is not one. */
+  favoritedAt?: string;
   ready: boolean;
   hasRaw: boolean;
   canDownload: boolean;
@@ -65,6 +68,13 @@ export const LIBRARY_ID = 'all';
  * server knows, never sent to one, and a literal `randomUUID()` cannot mint.
  */
 export const TRASH_ID = 'trash';
+
+/**
+ * The "Favourites" pseudo-roll, the third on the same terms. It is a filter over
+ * the library rather than a folder — `favoritedAt` lives on the photograph — so
+ * this id is never sent anywhere either.
+ */
+export const FAVORITES_ID = 'favorites';
 
 /**
  * The "New roll…" option in a roll picker. A sentinel for the same reason as
@@ -283,6 +293,15 @@ export const adminApi = (token: TokenSource) => ({
   develop: (photoId: string) =>
     request<{ ok: true }>(`/api/photos/${photoId}/develop`, { method: 'POST' }, token),
 
+  /** Hearts a frame or unhearts it. One field on the photograph — no roll, no
+   * membership, and nothing to keep in step with a count. */
+  setFavorite: (photoId: string, on: boolean) =>
+    request<void>(
+      `/api/photos/${photoId}/favorite`,
+      { method: on ? 'POST' : 'DELETE' },
+      token,
+    ),
+
   download: (photoId: string, kind: 'original' | 'raw') =>
     request<DownloadTarget>(
       `/api/photos/${photoId}/${kind}`,
@@ -315,6 +334,14 @@ export const adminApi = (token: TokenSource) => ({
 export type AdminApi = ReturnType<typeof adminApi>;
 
 // ----------------------------------------------------------------- public API
+
+/**
+ * The homepage's favourites: a signed thumbnail per frame and nothing else — no
+ * basename, no EXIF, no download. The URLs are good for 12 hours, so a tab left
+ * open overnight needs a reload before the pictures come back.
+ */
+export const loadFavorites = () =>
+  request<{ photos: Array<{ photoId: string; thumb: string }> }>('/api/favorites');
 
 export const shareApi = {
   open: (shareToken: string) => request<ShareView>(`/api/share/${shareToken}`),

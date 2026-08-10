@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { loadConfig, type AppConfig } from './api';
 import { currentToken } from './auth';
 import { Admin } from './views/Admin';
+import { Home } from './views/Home';
 import { Share } from './views/Share';
 import { SignIn } from './views/SignIn';
 
@@ -15,6 +16,16 @@ export function App() {
   const [config, setConfig] = useState<AppConfig>();
   const [token, setToken] = useState<string | null>();
   const [failed, setFailed] = useState(false);
+  /**
+   * Whether the sign-in form is up instead of the public homepage.
+   *
+   * `#signin` rather than a path so a bookmark still works without touching the
+   * SpaRouting function or adding a CloudFront behaviour — and it is seeded from
+   * the hash rather than watched, because the only thing that changes it is the
+   * link below. Admin reads the same hash as the open roll, so signing in clears
+   * it on the way through.
+   */
+  const [signingIn, setSigningIn] = useState(() => location.hash === '#signin');
 
   const token$ = shareToken();
 
@@ -75,10 +86,27 @@ export function App() {
   }
 
   if (!token) {
+    // The homepage is the favourites now, for everyone who is not the owner —
+    // the sign-in form is one link away rather than the front door.
+    if (!signingIn) {
+      return (
+        <Home
+          onSignIn={() => {
+            location.hash = 'signin';
+            setSigningIn(true);
+          }}
+        />
+      );
+    }
+
     return (
       <SignIn
         config={config}
-        onSignedIn={() => currentToken(config).then(setToken)}
+        onSignedIn={() => {
+          // Or Admin reads `signin` as the roll to open and lands on nothing.
+          location.hash = '';
+          return currentToken(config).then(setToken);
+        }}
       />
     );
   }

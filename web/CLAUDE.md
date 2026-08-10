@@ -27,6 +27,15 @@ two minutes, off `uploadedAt`.
 Cognito, so a share viewer never loads the auth path; everything else is the admin
 UI behind sign-in.
 
+**`/` is not the sign-in form any more.** With no token, `App` renders `Home` —
+the favourites wall, from `GET /api/favorites`, which is signed thumbnails and
+photo ids and nothing else. It deliberately does not reuse `ContactSheet`: that
+component is built around selection, frame numbers and the lightbox, none of
+which exist on a page whose payload has no filenames and nothing to click. The
+sign-in form is behind a link that sets `#signin` — a hash rather than a path so
+no CloudFront behaviour or SpaRouting change is involved — and `onSignedIn`
+clears the hash, because `Admin` reads that same hash as the roll to open.
+
 `Admin.tsx` is a shell and holds only the folder list and which roll is open
 (`location.hash`, read through `useSyncExternalStore`). Everything else belongs
 to one of two views it picks between — `RollIndex` (the roll tiles, sign-out, and
@@ -68,10 +77,28 @@ means "take it out of this roll"; from All photos there is no roll it could have
 meant instead. Neither one loses a negative now, so neither is safelight red;
 both confirm, because both take a frame out of rolls it was in.
 
+**Favourites is the third pseudo-roll**, and the thinnest: `FAVORITES_ID`
+(`'favorites'`), the same `listLibrary` call as All photos, narrowed on
+`favoritedAt` **in `refresh`** rather than in `visible` — so the frame count, the
+empty state, *Select all* and `retain` all describe the sheet and not the library
+behind it. `isRoll` excludes it along with the other two. Its selection bar
+offers *Remove from favorites* where a roll offers *Remove from roll*, on the
+same rule: on this sheet "get rid of this" cannot mean throw the photograph away.
+
+The heart is picked in the lightbox (or with **F**) and written into local state
+before the call — one boolean on one row is not worth re-reading the library to
+paint, and a failure falls back to `refresh()`. On the favourites sheet an
+unheart drops the frame out of the list and closes the lightbox, rather than
+leaving the open frame to become its neighbour.
+
+The badge itself is `♥` in the cell's free corner and **not** a gold border:
+amber is negatives and safelight is destructive, and a third colour meaning would
+cost both of those their one job.
+
 **Trash is the second pseudo-roll**, beside *All photos* in the roll list and on
 the same terms — `TRASH_ID` (`'trash'`) is not a folder id the server knows, and
 `Admin.tsx` synthesises a `FolderView` for it. `RollView` gates on `isRoll`
-(`!isLibrary && !isTrash`) for everything only a real roll has: rename, note,
+(`!isLibrary && !isTrash && !isFavorites`) for everything only a real roll has: rename, note,
 sort order, share, delete roll. The trash reads `/api/trash`, applies no
 filters, keeps its thrown-away order, and does not poll for pending frames —
 nothing in the bin is developing. Its `SelectionBar` returns early with two

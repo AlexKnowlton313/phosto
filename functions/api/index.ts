@@ -170,10 +170,56 @@ async function presentPhoto(photo: Photo, opts: Presentation) {
 /** The owner always has both permissions on their own library, and a cookie. */
 const asAdmin = (photos: Photo[]) =>
   Promise.all(
-    photos
-      .sort(byTakenAtDesc)
-      .map((p) => presentPhoto(p, { allowDownload: true, allowRaw: true, sign: false })),
+    photos.sort(byTakenAtDesc).map(async (p) => ({
+      ...(await presentPhoto(p, { allowDownload: true, allowRaw: true, sign: false })),
+      // Added here rather than inside `presentPhoto` because it is owner-only:
+      // which frames are picked out is curation, and a share viewer looking at
+      // one roll has no use for it. The public homepage reads the flag on the
+      // server and sends thumbs, never the field.
+      favoritedAt: p.favoritedAt,
+    })),
   );
+
+/**
+ * The public homepage: every favourite, as a signed thumbnail and nothing else.
+ *
+ * No `presentPhoto` on purpose. The frames are not clickable, so there is no
+ * `large` to sign (halving the RSA work), and no basename, EXIF, RAW flag or
+ * download route to leak — the payload is exactly the pictures. Each URL is a
+ * capability for one object, good for SHARE_TTL, which is the same grant a
+ * share viewer gets.
+ *
+ * `listLibrary` filters the trash, so a favourite thrown away stops appearing
+ * here without anything clearing the flag: restoring it puts it back.
+ *
+ * ponytail: the whole LIB partition read per request, ~27 RRU / $0.0000034, and
+ * one signature per favourite. Uncached and unauthenticated — put a short
+ * CloudFront cache on this one path if crawlers ever make that a number.
+ */
+async function listFavorites() {
+  const photos = (await db.listLibrary())
+    .filter((p) => p.favoritedAt && p.derivedAt)
+    .sort(byTakenAtDesc);
+
+  return json(200, {
+    photos: await Promise.all(
+      photos.map(async (photo) => ({
+        photoId: photo.photoId,
+        thumb: await signObjectUrl(derivedKey(photo.photoId, 'thumb'), SHARE_TTL),
+      })),
+    ),
+  });
+}
+
+/**
+ * Hearts a frame, or unhearts it. `getPhoto` rather than `getAnyPhoto`, so a
+ * frame in the bin refuses like it refuses every other action.
+ */
+async function setFavorite(photoId: string, on: boolean) {
+  if (!(await db.getPhoto(photoId))) throw new HttpError(404, 'Photo not found');
+  await db.setFavorite(photoId, on);
+  return json(204, {});
+}
 
 // -------------------------------------------------------------- admin handlers
 
@@ -1016,6 +1062,18 @@ const routes: Array<{
     admin: true,
     handle: (_e, [photoId]) => redevelop(photoId),
   },
+  {
+    method: 'POST',
+    pattern: /^\/api\/photos\/([\w-]+)\/favorite$/,
+    admin: true,
+    handle: (_e, [photoId]) => setFavorite(photoId, true),
+  },
+  {
+    method: 'DELETE',
+    pattern: /^\/api\/photos\/([\w-]+)\/favorite$/,
+    admin: true,
+    handle: (_e, [photoId]) => setFavorite(photoId, false),
+  },
 
   // --- the trash
   {
@@ -1076,6 +1134,14 @@ const routes: Array<{
   },
 
   // --- public
+  {
+    // The homepage, for anyone who is not signed in. The only unauthenticated
+    // route that reads the library rather than one share's worth of it.
+    method: 'GET',
+    pattern: /^\/api\/favorites$/,
+    admin: false,
+    handle: () => listFavorites(),
+  },
   {
     method: 'GET',
     pattern: /^\/api\/share\/([\w-]+)$/,

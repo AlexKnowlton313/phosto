@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  FAVORITES_ID,
   LIBRARY_ID,
   NOTE_MAX,
   TRASH_ID,
@@ -77,10 +78,11 @@ const humanBytes = (bytes: number) =>
 
 interface Props {
   api: AdminApi;
-  /** The roll being looked at, or one of the two synthesised pseudo-rolls. */
+  /** The roll being looked at, or one of the three synthesised pseudo-rolls. */
   folder: FolderView;
   isLibrary: boolean;
   isTrash: boolean;
+  isFavorites: boolean;
   folders?: FolderView[];
   onFolderUpdated: (folder: FolderView) => void;
   reloadFolders: () => Promise<void>;
@@ -99,14 +101,15 @@ export function RollView({
   folder,
   isLibrary,
   isTrash,
+  isFavorites,
   folders,
   onFolderUpdated,
   reloadFolders,
 }: Props) {
-  // Neither pseudo-roll has a folder record, so neither can be renamed, given a
-  // note, reordered, shared or deleted. One name for "this is a real roll"
-  // rather than a growing `!isLibrary && !isTrash` at each of those.
-  const isRoll = !isLibrary && !isTrash;
+  // No pseudo-roll has a folder record, so none can be renamed, given a note,
+  // reordered, shared or deleted. One name for "this is a real roll" rather
+  // than a growing `!isLibrary && !isTrash && …` at each of those.
+  const isRoll = !isLibrary && !isTrash && !isFavorites;
   // undefined until the first listPhotos lands — an empty array is a real
   // answer ("empty roll"), and the two must not render the same.
   const [photos, setPhotos] = useState<PhotoView[]>();
@@ -142,7 +145,7 @@ export function RollView({
     const sheet: Promise<{ photos: PhotoView[]; bytes?: number }> =
       folderId === TRASH_ID
         ? api.listTrash()
-        : folderId === LIBRARY_ID
+        : folderId === LIBRARY_ID || folderId === FAVORITES_ID
           ? api.listLibrary()
           : api.listPhotos(folderId);
 
@@ -150,13 +153,20 @@ export function RollView({
       sheet,
       folderId === LIBRARY_ID ? api.listMemberships() : undefined,
     ]);
-    setPhotos(photos);
+    // Favourites is a filter over the library, not a folder — narrowed here
+    // rather than in `visible` so that the frame count, the empty state, Select
+    // all and `retain` below all describe the sheet rather than the library
+    // behind it.
+    const onSheet =
+      folderId === FAVORITES_ID ? photos.filter((p) => p.favoritedAt) : photos;
+
+    setPhotos(onSheet);
     setMemberships(membership?.memberships);
     setTrashBytes(bytes);
     // Here rather than after a delete: any refresh can drop a photo, and a
     // selection holding a deleted id keeps the sheet in selection mode with
     // nothing visibly marked and no obvious way out.
-    retain(photos.map((p) => p.photoId));
+    retain(onSheet.map((p) => p.photoId));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [folderId]);
 
@@ -309,6 +319,38 @@ export function RollView({
     saveAs(await api.download(photo.photoId, kind));
   };
 
+  /**
+   * Hearts a frame, or unhearts it.
+   *
+   * Written into the sheet first and reconciled by a refresh only if the call
+   * fails: it is one boolean on one row, and re-reading the whole library to
+   * paint a heart is the cost of the poll this view already had to bound. On
+   * the favourites sheet an unheart drops the frame — `flatMap` over `map`, so
+   * it leaves rather than lingers as a frame with no mark on it.
+   */
+  const toggleFavorite = async (photo: PhotoView) => {
+    const on = !photo.favoritedAt;
+    setPhotos((prev) =>
+      prev?.flatMap((p) =>
+        p.photoId !== photo.photoId
+          ? p
+          : isFavorites && !on
+            ? []
+            : { ...p, favoritedAt: on ? new Date().toISOString() : undefined },
+      ),
+    );
+    // The open frame has just left the sheet; the lightbox would land on its
+    // neighbour, which is not what pressing F asked for.
+    if (isFavorites && !on) setOpenIndex(undefined);
+
+    try {
+      await api.setFavorite(photo.photoId, on);
+    } catch (err) {
+      setError((err as Error).message);
+      await refresh();
+    }
+  };
+
   return (
     <>
       {/* The library is not a folder: nothing to rename. Reads off the filtered
@@ -445,6 +487,7 @@ export function RollView({
         <EmptySheet
           isLibrary={isLibrary}
           isTrash={isTrash}
+          isFavorites={isFavorites}
           filtered={photos.length > 0}
           unfiledOnly={filters.unfiled && !filtersActive({ ...filters, unfiled: false })}
         />
@@ -463,6 +506,7 @@ export function RollView({
           folder={folder}
           isLibrary={isLibrary}
           isTrash={isTrash}
+          isFavorites={isFavorites}
           folders={folders}
           photos={photos ?? []}
           selected={selected}
@@ -502,6 +546,9 @@ export function RollView({
           // Not a roll action either way: it re-runs the pipeline on the
           // photograph. Pointless on a trashed frame, which is going nowhere.
           onDevelop={isTrash ? undefined : develop}
+          // Everywhere but the bin: a favourite is a property of the
+          // photograph, so it is picked from whichever sheet it turns up on.
+          onToggleFavorite={isTrash ? undefined : toggleFavorite}
         />
       )}
 

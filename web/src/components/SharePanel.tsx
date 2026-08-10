@@ -246,8 +246,6 @@ export function SharePanel({ api, folderId, open, onClose }: Props) {
             <p className="note">
               A share URL is shown once, when it is created. Only its SHA-256 is
               stored, so no link can be listed here. Revoke one and make another.
-              Opens count page loads, not people — a reload counts again, and a
-              link preview in a chat does not count at all.
             </p>
           </div>
         </details>

@@ -20,6 +20,15 @@ original and RAW keys never appear in a payload that isn't permitted to fetch th
 `allowRaw: false`: shares are JPEG-only by construction, so the admin view is the
 only place `hasRaw` is ever true and the only place a Download RAW button appears.
 
+`GET /api/favorites` is the exception to `presentPhoto` and the only
+unauthenticated route that reads the library rather than one share's worth of it.
+It returns `{ photoId, thumb }` per frame — a signed thumbnail and nothing else,
+because the homepage's frames are not clickable, so there is no `large` worth
+signing and no basename, EXIF or download route worth sending. Favouriting is
+`POST`/`DELETE /api/photos/<id>/favorite`, which is `db.getPhoto` (so a trashed
+frame refuses) and one guarded `UpdateItem` — `SET` on the way in, `REMOVE` on
+the way out, because absence is the encoding.
+
 Two credential types come out of this Lambda and they are not interchangeable: one
 signed **cookie** for `f/*`, issued only to the admin, and single-object signed
 **URLs** for everything else — every share derivative, plus all originals and RAWs.

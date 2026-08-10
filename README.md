@@ -7,8 +7,13 @@ Built for a Fujifilm workflow where every shot is a JPEG + RAF pair, but the RAF
 only interesting to about three people.
 
 - **~$0.29/month** for an 18 GB library — see [COSTS.md](COSTS.md)
-- Nothing is publicly readable; every photo byte is behind a CloudFront signature
+- Every photo byte is behind a CloudFront signature — including the favourites on
+  the homepage, which are minted per object per visit rather than made public
 - RAWs sit in a separate prefix that share links structurally cannot reach
+
+The homepage is a wall of favourites — the frames marked with a heart, from any
+roll — shown to anyone who visits, uncaptioned and unclickable. Signing in is a
+link at the foot of it.
 
 ## How it works
 

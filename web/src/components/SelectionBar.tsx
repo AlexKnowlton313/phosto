@@ -11,10 +11,11 @@ import { selectable } from './selection';
 
 interface Props {
   api: AdminApi;
-  /** The roll being looked at, or one of the two synthesised pseudo-rolls. */
+  /** The roll being looked at, or one of the three synthesised pseudo-rolls. */
   folder: FolderView;
   isLibrary: boolean;
   isTrash: boolean;
+  isFavorites: boolean;
   folders?: FolderView[];
   photos: PhotoView[];
   selected: Set<string>;
@@ -75,6 +76,7 @@ export function SelectionBar({
   folder,
   isLibrary,
   isTrash,
+  isFavorites,
   folders,
   photos,
   selected,
@@ -242,6 +244,15 @@ export function SelectionBar({
     await runEach(ids, 'Moved', api.trashPhoto);
   };
 
+  /**
+   * Takes the selection off the homepage. Sequential like the rest, but for a
+   * weaker reason — these are single-row updates that contend on nothing — so it
+   * rides `runEach` for the progress line and the wind-down rather than for
+   * safety.
+   */
+  const unfavoriteSelected = () =>
+    runEach([...selected], 'Removed', (photoId) => api.setFavorite(photoId, false));
+
   /** Back into the library, and into whichever of their old rolls still exist. */
   const restoreSelected = () => runEach([...selected], 'Restored', api.restorePhoto);
 
@@ -338,6 +349,17 @@ export function SelectionBar({
           onClick={trashSelected}
         >
           Move to trash
+        </button>
+      ) : isFavorites ? (
+        /* Same rule again: on this sheet "get rid of this" means take it off
+           the homepage, never throw the photograph away. */
+        <button
+          type="button"
+          className="btn"
+          disabled={batching}
+          onClick={unfavoriteSelected}
+        >
+          Remove from favorites
         </button>
       ) : (
         <button

@@ -288,6 +288,13 @@ button {
 }
 
 /* Download RAW — film-base amber, the one place negatives are named. */
+/* Filled and bright once it is on, hollow and quiet when it is not — the button
+   reads as the frame's state, which is what the sheet is showing too. */
+.btn-fav[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
 .btn-negatives {
   border-color: var(--amber-dim);
   color: var(--amber);
@@ -357,6 +364,22 @@ button {
 .frame:hover .frame-no,
 .frame:focus-visible .frame-no {
   opacity: 0.85;
+}
+
+/* Picked out by the owner. Opposite corner to both the number and the check, and
+   painted at all times — spotting a favourite in a roll at a glance is the whole
+   job. A glyph and not a border: --amber is negatives and --safelight is
+   destructive, and a third colour meaning would cost both of them their one. */
+.frame-fav {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--ink);
+  opacity: 0.9;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
 }
 
 /* ----------------------------------------------------------------- selection */
@@ -631,6 +654,31 @@ textarea {
   accent-color: var(--ink);
   width: 16px;
   height: 16px;
+}
+
+/* ------------------------------------------------------------------- homepage */
+
+/* The same gutters and the same 3:2 cell as a contact sheet, printed bigger:
+   this is one wall of pictures rather than a sheet to work through, so there is
+   no cell wrapper, no number, no check and nothing to click. */
+.wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--gutter);
+  padding: var(--gutter);
+}
+
+.wall img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  display: block;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+
+.home-foot {
+  padding: 28px 24px 40px;
 }
 
 /* --------------------------------------------------------------- shell + misc */

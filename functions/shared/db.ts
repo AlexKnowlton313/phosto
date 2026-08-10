@@ -342,6 +342,32 @@ export async function updatePhoto(
   }
 }
 
+/**
+ * Marks a photograph as a favourite, or unmarks it.
+ *
+ * `REMOVE` on the way out for the same reason `restorePhoto` uses one: absence
+ * is the whole encoding, and a `favoritedAt: ''` left behind would be a value
+ * every reader has to know to disbelieve. Guarded like every other update here,
+ * so a heart pressed on a frame that has just been destroyed cannot recreate
+ * the row from its key.
+ */
+export async function setFavorite(photoId: string, on: boolean): Promise<void> {
+  await ddb.send(
+    new UpdateCommand({
+      TableName: TABLE,
+      Key: { pk: photoPk(photoId), sk: 'META' },
+      ...(on
+        ? {
+            UpdateExpression: 'SET #favoritedAt = :now',
+            ExpressionAttributeValues: { ':now': new Date().toISOString() },
+          }
+        : { UpdateExpression: 'REMOVE #favoritedAt' }),
+      ExpressionAttributeNames: { '#favoritedAt': 'favoritedAt' },
+      ConditionExpression: 'attribute_exists(pk)',
+    }),
+  );
+}
+
 // ----------------------------------------------------------------- memberships
 
 /**

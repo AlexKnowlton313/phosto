@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import {
+  FAVORITES_ID,
   LIBRARY_ID,
   NEW_ROLL,
   TRASH_ID,
@@ -314,7 +315,21 @@ export function RollIndex({ api, config, folders, onFolderCreated, loadError }: 
           </div>
         </button>
 
-        {/* Second, and also always present. No count on it: that would be a
+        {/* Between the two, because it is a way of looking at the library
+            rather than a bin. No count for the same reason as the trash — it
+            would be a library read on every visit to the index. */}
+        <button
+          type="button"
+          className="roll"
+          onClick={() => (location.hash = FAVORITES_ID)}
+        >
+          <div className="roll-text">
+            <div className="roll-name">Favorites ♥</div>
+            <div className="roll-meta">the frames on the homepage</div>
+          </div>
+        </button>
+
+        {/* Third, and also always present. No count on it: that would be a
             `/api/trash` call on every visit to the index, for a number that is
             usually zero and is on the sheet itself either way. */}
         <button

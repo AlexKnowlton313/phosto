@@ -35,6 +35,9 @@ interface Props {
   onSetCover?: (photo: PhotoView) => void;
   /** Admin only. Offered on an undeveloped frame — a viewer never sees one. */
   onDevelop?: (photo: PhotoView) => void;
+  /** Admin only. Absent in the trash, where a heart on a frame in the bin would
+   * put it on a homepage it is not on. */
+  onToggleFavorite?: (photo: PhotoView) => void;
   /**
    * The rolls this frame is in, by name. Admin All-photos only: a share viewer
    * has no rolls, and inside a roll the answer is the roll you are already in.
@@ -54,6 +57,7 @@ export function Lightbox({
   onRestore,
   onSetCover,
   onDevelop,
+  onToggleFavorite,
   rollsOf,
 }: Props) {
   const photo = photos[index];
@@ -220,10 +224,14 @@ export function Lightbox({
       if (modalOpen()) return;
       if (event.key === 'ArrowRight') onNavigate(Math.min(index + 1, photos.length - 1));
       if (event.key === 'ArrowLeft') onNavigate(Math.max(index - 1, 0));
+      // Picking favourites is done in a pass over a roll, so it wants a key.
+      // Guarded on a bare F: a modifier means a browser shortcut.
+      const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
+      if (plain && event.key.toLowerCase() === 'f' && photo) onToggleFavorite?.(photo);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [index, photos.length, onNavigate]);
+  }, [index, photos.length, onNavigate, onToggleFavorite, photo]);
 
   // Warm the neighbours so arrowing through the roll does not flash empty.
   useEffect(() => {
@@ -321,6 +329,19 @@ export function Lightbox({
         {onDevelop && !photo.ready && (
           <button type="button" className="btn" onClick={() => onDevelop(photo)}>
             Develop again
+          </button>
+        )}
+        {/* Reads as its state, not as the action: a filled heart is what the
+            sheet shows, so the button has to match what pressing it produced.
+            Undeveloped frames have no thumbnail for the homepage to hang. */}
+        {onToggleFavorite && photo.ready && (
+          <button
+            type="button"
+            className="btn btn-fav"
+            aria-pressed={Boolean(photo.favoritedAt)}
+            onClick={() => onToggleFavorite(photo)}
+          >
+            {photo.favoritedAt ? '♥ Favorite' : '♡ Favorite'}
           </button>
         )}
         {/* A photo with no derivative has no thumb.webp to use as a cover. */}

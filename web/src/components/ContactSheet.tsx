@@ -70,6 +70,17 @@ function Frame({
         )}
 
         <span className="frame-no">{frameNumber}</span>
+
+        {/* Top corner, opposite the number and the checkmark, and always
+            visible — the whole point is to spot a favourite at a glance in a
+            roll. A glyph rather than a gold border: amber is negatives and
+            safelight is destructive, and a third colour meaning would cost both
+            of those their one job. */}
+        {photo.favoritedAt && (
+          <span className="frame-fav" role="img" aria-label="Favorite">
+            ♥
+          </span>
+        )}
       </button>
 
       {/* A sibling rather than a child: the frame is already a button and one
@@ -149,6 +160,7 @@ export function SkeletonSheet() {
 export function EmptySheet({
   isLibrary,
   isTrash,
+  isFavorites,
   /** Frames exist — the filters are what is hiding them. */
   filtered,
   /** *In no roll* is the only filter on, so an empty result is good news. */
@@ -156,6 +168,7 @@ export function EmptySheet({
 }: {
   isLibrary: boolean;
   isTrash: boolean;
+  isFavorites: boolean;
   filtered: boolean;
   unfiledOnly: boolean;
 }) {
@@ -168,6 +181,20 @@ export function EmptySheet({
         <p className="note">
           Frames deleted from All photos wait here with their originals and RAWs
           intact, until you restore them or destroy them for good.
+        </p>
+      </div>
+    );
+  }
+
+  // Nothing is wrong here either — and unlike the other two, this sheet has a
+  // public consequence, so it says what filling it would do.
+  if (isFavorites) {
+    return (
+      <div className="empty">
+        <h2>No favorites yet</h2>
+        <p className="note">
+          Open a frame on any sheet and press ♥ — or F — to pick it out.
+          Favorites are what the homepage shows to anyone who is not signed in.
         </p>
       </div>
     );
