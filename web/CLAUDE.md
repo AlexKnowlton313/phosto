@@ -38,15 +38,25 @@ clears the hash, because `Admin` reads that same hash as the roll to open.
 
 `Admin.tsx` is a shell and holds only the folder list and which roll is open
 (`location.hash`, read through `useSyncExternalStore`). Everything else belongs
-to one of two views it picks between — `RollIndex` (the roll tiles, sign-out, and
-the app's only upload) or `RollView` (one contact sheet), with `SharePanel` and
+to one of two views it picks between — `RollIndex` (the roll tiles, the three
+library destinations, sign-out, and the app's only upload) or `RollView` (one contact sheet), with `SharePanel` and
 `SelectionBar` under the latter. **`RollView` is mounted per roll** —
 `key={folderId}` — so leaving a roll throws its sheet, selection, open frame and
 status line away instead of unsetting them one at a time; there is no
 folder-changed reset effect to keep in step with the state it resets.
 
-The admin is folder-first with **All photos** as the first entry in the roll list.
-That entry is a pseudo-roll: `LIBRARY_ID` (`'all'`) is not a folder id the server
+**The roll index grid holds rolls and nothing else.** Every tile in it is a
+folder record, so every tile can carry a cover; the three pseudo-rolls — All
+photos, Favourites, Trash — are buttons in the sticky toolbar instead, on the
+left of the spacer with the verbs (*Add photos*, *Sign out*) on the right. They
+were tiles once and it read wrong twice over: a grid that mixed views of the
+library with rolls, and three tiles carrying no frame count, which none of them
+can read without a library call per visit to the index. *New roll* went the
+other way — out of the toolbar and into the grid as the **first** tile, a dashed
+`.roll-new` slot, because what it produces is a tile. First rather than last so
+its position never moves as rolls accumulate.
+
+The admin is still folder-first, and **All photos** is a pseudo-roll: `LIBRARY_ID` (`'all'`) is not a folder id the server
 knows, so `Admin.tsx` synthesises a `FolderView` for it and `isLibrary` gates
 everything a real roll has and it doesn't — rename, share, cover, delete roll, and
 Remove from roll. *Add to roll* works from both. Upload is on neither: it lives on
@@ -95,7 +105,7 @@ The badge itself is `♥` in the cell's free corner and **not** a gold border:
 amber is negatives and safelight is destructive, and a third colour meaning would
 cost both of those their one job.
 
-**Trash is the second pseudo-roll**, beside *All photos* in the roll list and on
+**Trash is the second pseudo-roll**, beside *All photos* in the toolbar and on
 the same terms — `TRASH_ID` (`'trash'`) is not a folder id the server knows, and
 `Admin.tsx` synthesises a `FolderView` for it. `RollView` gates on `isRoll`
 (`!isLibrary && !isTrash && !isFavorites`) for everything only a real roll has: rename, note,

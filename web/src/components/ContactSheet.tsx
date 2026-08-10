@@ -192,10 +192,6 @@ export function EmptySheet({
     return (
       <div className="empty">
         <h2>No favorites yet</h2>
-        <p className="note">
-          Open a frame on any sheet and press ♥ — or F — to pick it out.
-          Favorites are what the homepage shows to anyone who is not signed in.
-        </p>
       </div>
     );
   }

@@ -766,6 +766,41 @@ textarea {
   opacity: 0.75;
 }
 
+/* The one tile that is not a roll: dashed, and inset with outline-offset so it
+   reads as an empty slot rather than fighting the grid's 1px hairlines. No
+   aspect-ratio — a grid item stretches to its row, so it matches a cover tile
+   and a text-only one without knowing which is beside it. The min-height is for
+   the row where it is the only tile. */
+.roll-new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 132px;
+  outline: 1px dashed var(--line);
+  outline-offset: -12px;
+  transition: background 120ms ease, outline-color 120ms ease;
+}
+
+.roll-new .roll-name {
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.roll-new:hover:not(:disabled) {
+  outline-color: var(--faint);
+}
+
+.roll-new:hover:not(:disabled) .roll-name {
+  color: var(--ink);
+}
+
+/* Greys out with the toolbar while an upload runs — the prompt it opens would
+   land on top of the upload's own dialogs. */
+.roll-new:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .roll-name {
   font-family: var(--condensed);
   font-weight: 600;

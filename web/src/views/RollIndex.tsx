@@ -240,15 +240,34 @@ export function RollIndex({ api, config, folders, onFolderCreated, loadError }: 
         </div>
       </header>
 
+      {/* Places on the left, verbs on the right, with the spacer between them.
+          All photos, Favourites and Trash are ways of looking at the library,
+          not rolls — as tiles they sat in a grid of things that all have a
+          cover, which is the one thing none of them can ever have. Here they
+          also stop pretending to a frame count they deliberately don't read. */}
       <div className="toolbar">
         <button
           type="button"
           className="btn"
-          disabled={Boolean(upload)}
-          onClick={newFolder}
+          onClick={() => (location.hash = LIBRARY_ID)}
         >
-          New roll
+          All photos
         </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => (location.hash = FAVORITES_ID)}
+        >
+          Favorites ♥
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => (location.hash = TRASH_ID)}
+        >
+          Trash
+        </button>
+        <div className="spacer" />
         {/* The only upload in the app. Frames go to the library, not to a
             roll — nothing here has to answer "which one". */}
         <button
@@ -267,7 +286,6 @@ export function RollIndex({ api, config, folders, onFolderCreated, loadError }: 
           hidden
           onChange={(e) => handleFiles(e.target.files)}
         />
-        <div className="spacer" />
         <button
           type="button"
           className="btn"
@@ -297,50 +315,19 @@ export function RollIndex({ api, config, folders, onFolderCreated, loadError }: 
 
       {shown && <p className="error" style={{ padding: '16px 24px' }}>{shown}</p>}
 
-      {/* No empty state: uploads land in the library before any roll exists, so
-          zero rolls is ordinary, and hiding the list would hide the one tile
-          that reaches the frames. */}
+      {/* Rolls and nothing else now — every tile here is a folder record, and
+          every one of them can carry a cover. */}
       <div className="rolls">
-        {/* First, and always present even with no rolls at all: it is the
-            library itself, and the only place a photograph in no roll can
-            be reached from. */}
+        {/* First rather than last: it is the only way to make a roll, and a
+            fixed corner is one the hand learns. A trailing tile would walk
+            further down the page with every roll added. */}
         <button
           type="button"
-          className="roll"
-          onClick={() => (location.hash = LIBRARY_ID)}
+          className="roll roll-new"
+          disabled={Boolean(upload)}
+          onClick={newFolder}
         >
-          <div className="roll-text">
-            <div className="roll-name">All photos</div>
-            <div className="roll-meta">every frame, in no roll in particular</div>
-          </div>
-        </button>
-
-        {/* Between the two, because it is a way of looking at the library
-            rather than a bin. No count for the same reason as the trash — it
-            would be a library read on every visit to the index. */}
-        <button
-          type="button"
-          className="roll"
-          onClick={() => (location.hash = FAVORITES_ID)}
-        >
-          <div className="roll-text">
-            <div className="roll-name">Favorites ♥</div>
-            <div className="roll-meta">the frames on the homepage</div>
-          </div>
-        </button>
-
-        {/* Third, and also always present. No count on it: that would be a
-            `/api/trash` call on every visit to the index, for a number that is
-            usually zero and is on the sheet itself either way. */}
-        <button
-          type="button"
-          className="roll"
-          onClick={() => (location.hash = TRASH_ID)}
-        >
-          <div className="roll-text">
-            <div className="roll-name">Trash</div>
-            <div className="roll-meta">deleted frames, still recoverable</div>
-          </div>
+          <span className="roll-name">+ New roll</span>
         </button>
 
         {folders?.map((folder) => (
