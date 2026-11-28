@@ -108,6 +108,8 @@ export interface ShareSummary {
 export interface ShareView {
   folder: { name: string; photoCount: number; note?: string };
   permissions: { allowDownload: boolean };
+  /** Unix seconds; absent on a link that never expires. */
+  expiresAt?: number;
   photos: PhotoView[];
 }
 
@@ -153,7 +155,11 @@ async function request<T>(
 
   const payload = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error((payload as { error?: string }).error ?? res.statusText);
+    // Status rides along so a caller can tell "gone" (404) from "try again".
+    throw Object.assign(
+      new Error((payload as { error?: string }).error ?? res.statusText),
+      { status: res.status },
+    );
   }
   return payload as T;
 }
@@ -342,6 +348,51 @@ export type AdminApi = ReturnType<typeof adminApi>;
  */
 export const loadFavorites = () =>
   request<{ photos: Array<{ photoId: string; thumb: string }> }>('/api/favorites');
+
+/**
+ * Share links this browser has opened, so the homepage can offer them again.
+ * Device-local on purpose: it holds the same plaintext token the browser
+ * history already does, and every click still goes through `openShare`, so
+ * expiry and revocation are enforced there, not here. The name is a snapshot
+ * from the last open — refreshed each time, stale after a rename until then.
+ */
+export interface SavedShare {
+  token: string;
+  name: string;
+  expiresAt?: number;
+}
+
+const SAVED_KEY = 'phosto.shares';
+
+export function savedShares(): SavedShare[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(SAVED_KEY) ?? '[]') as SavedShare[];
+    const now = Date.now() / 1000;
+    const live = all.filter((s) => s.expiresAt === undefined || s.expiresAt > now);
+    if (live.length !== all.length) writeSaved(live);
+    return live;
+  } catch {
+    // Storage disabled or the value mangled: forgetting is the safe failure.
+    return [];
+  }
+}
+
+function writeSaved(shares: SavedShare[]) {
+  try {
+    localStorage.setItem(SAVED_KEY, JSON.stringify(shares));
+  } catch {
+    // Private mode or quota — the share page works without it.
+  }
+}
+
+/** Most recent first, one entry per token. */
+export function rememberShare(share: SavedShare) {
+  writeSaved([share, ...savedShares().filter((s) => s.token !== share.token)]);
+}
+
+export function forgetShare(token: string) {
+  writeSaved(savedShares().filter((s) => s.token !== token));
+}
 
 export const shareApi = {
   open: (shareToken: string) => request<ShareView>(`/api/share/${shareToken}`),

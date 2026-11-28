@@ -721,6 +721,9 @@ async function openShare(token: string) {
   return json(200, {
     folder: { name: folder.name, photoCount: photos.length, note: folder.note },
     permissions: { allowDownload: share.allowDownload },
+    // Unix seconds, absent on a link that never expires. The viewer's browser
+    // keeps it so the homepage can drop the link without asking the server.
+    expiresAt: share.expiresAt,
     // Shares are JPEG-only, always: RAW never leaves the owner's own view.
     photos: await Promise.all(
       photos.map((p) =>

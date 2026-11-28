@@ -677,6 +677,22 @@ textarea {
   border-radius: var(--radius);
 }
 
+/* Same mono line as .edge-data: a quiet index of links, not a second header. */
+.home-rolls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 16px 24px 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.home-rolls a {
+  color: var(--ink);
+}
+
 .home-foot {
   padding: 28px 24px 40px;
 }

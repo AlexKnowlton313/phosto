@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { downloadEach, saveAs, shareApi, type ShareView } from '../api';
+import {
+  downloadEach,
+  forgetShare,
+  rememberShare,
+  saveAs,
+  shareApi,
+  type ShareView,
+} from '../api';
 import { ContactSheet, EdgeHeader, SkeletonSheet } from '../components/ContactSheet';
 import { Lightbox } from '../components/Lightbox';
 import { selectable, useSelection } from '../components/selection';
@@ -17,8 +24,15 @@ export function Share({ token }: { token: string }) {
   useEffect(() => {
     shareApi
       .open(token)
-      .then(setData)
-      .catch((err: Error) => setError(err.message));
+      .then((view) => {
+        setData(view);
+        rememberShare({ token, name: view.folder.name, expiresAt: view.expiresAt });
+      })
+      .catch((err: Error & { status?: number }) => {
+        // Only a 404 means the link is dead; a network blip must not forget it.
+        if (err.status === 404) forgetShare(token);
+        setError(err.message);
+      });
   }, [token]);
 
   // Tab label only — link unfurlers never run this, they read the static <title>.

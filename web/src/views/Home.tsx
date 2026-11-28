@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadFavorites } from '../api';
+import { loadFavorites, savedShares } from '../api';
 
 /**
  * What anyone who is not signed in gets: the favourites, and no way further in.
@@ -13,6 +13,8 @@ import { loadFavorites } from '../api';
 export function Home({ onSignIn }: { onSignIn: () => void }) {
   const [photos, setPhotos] = useState<Array<{ photoId: string; thumb: string }>>();
   const [failed, setFailed] = useState(false);
+  // Read once: localStorage is synchronous and nothing on this page changes it.
+  const [shares] = useState(savedShares);
 
   useEffect(() => {
     loadFavorites()
@@ -35,6 +37,19 @@ export function Home({ onSignIn }: { onSignIn: () => void }) {
           <span>selected work</span>
         </div>
       </header>
+
+      {/* Links this browser has opened. Plain links: each click is a normal
+          share open, so a revoked one lands on "Link closed" and drops out. */}
+      {shares.length > 0 && (
+        <nav className="home-rolls" aria-label="Shared with you">
+          <span>Shared with you</span>
+          {shares.map((share) => (
+            <a key={share.token} href={`/s/${share.token}`}>
+              {share.name}
+            </a>
+          ))}
+        </nav>
+      )}
 
       {/* Nothing to do about it and nobody here who could — one line, and the
           sign-in link below is still the way in. */}
