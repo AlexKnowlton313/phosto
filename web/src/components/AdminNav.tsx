@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { FAVORITES_ID, LIBRARY_ID, TRASH_ID } from '../api';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -52,7 +52,11 @@ export function AdminNav({
           Sign out
         </button>
       </div>
-      {children && <div className="nav-secondary">{children}</div>}
+      {/* toArray drops the false a `cond && <button>` leaves, so a screen with
+          nothing to offer (an empty trash) draws no empty row. */}
+      {Children.toArray(children).length > 0 && (
+        <div className="nav-secondary">{children}</div>
+      )}
     </nav>
   );
 }

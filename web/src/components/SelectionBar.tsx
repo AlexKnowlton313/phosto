@@ -323,7 +323,7 @@ export function SelectionBar({
       {selectable(photos, selected, 'raw').length > 0 && (
         <button
           type="button"
-          className="btn btn-negatives"
+          className="btn"
           disabled={batching}
           onClick={() => downloadSelected('raw')}
         >

@@ -102,6 +102,13 @@ export function Admin({
         ? { folderId: FAVORITES_ID, name: 'Favorites', createdAt: '', photoCount: 0 }
         : folders?.find((f) => f.folderId === folderId);
 
+  // A new album joins the shell's list before the hash points at it, or the
+  // id would not resolve and bounce back to the index.
+  const onFolderCreated = (folder: FolderView) => {
+    setFolders((prev) => [folder, ...(prev ?? [])]);
+    location.hash = folder.folderId;
+  };
+
   if (!current) {
     // A reload with a hash arrives before the folder list does; don't flash the
     // roll index on the way to the folder the user actually asked for.
@@ -118,10 +125,7 @@ export function Admin({
         api={api}
         onSignOut={onSignOut}
         folders={folders}
-        onFolderCreated={(folder) => {
-          setFolders((prev) => [folder, ...(prev ?? [])]);
-          location.hash = folder.folderId;
-        }}
+        onFolderCreated={onFolderCreated}
         loadError={error}
       />
     );
@@ -138,6 +142,7 @@ export function Admin({
       isTrash={isTrash}
       isFavorites={isFavorites}
       folders={folders}
+      onFolderCreated={onFolderCreated}
       onFolderUpdated={(folder) =>
         setFolders((prev) => prev?.map((f) => (f.folderId === folder.folderId ? folder : f)))
       }

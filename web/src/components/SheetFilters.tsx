@@ -11,6 +11,14 @@ interface Props {
   shown: number;
 }
 
+/** `2025-06` as "June 2025". Noon UTC so no timezone tips it into a neighbour. */
+const monthLabel = (month: string) =>
+  new Date(`${month}-15T12:00:00Z`).toLocaleDateString(undefined, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
 /**
  * The filter row, on All photos only. A roll needs none of this: *Unfiled* is
  * meaningless inside one, and a roll is already the narrowing.
@@ -19,6 +27,11 @@ export function SheetFilters({ photos, value, onChange, memberships, shown }: Pr
   // A roll shot on one body has nothing to choose between — same test the edge
   // header uses to decide whether naming the camera says anything.
   const cameras = [...new Set(photos.flatMap((p) => p.camera ?? []))].sort();
+  // Only months something was shot in, newest first: a month picker offers
+  // every month there is, and most of them match nothing.
+  const months = [...new Set(photos.flatMap((p) => p.takenAt?.slice(0, 7) ?? []))]
+    .sort()
+    .reverse();
 
   const set = (patch: Partial<Filters>) => onChange({ ...value, ...patch });
 
@@ -47,12 +60,20 @@ export function SheetFilters({ photos, value, onChange, memberships, shown }: Pr
         </select>
       )}
 
-      <input
-        type="month"
-        aria-label="Filter by month taken"
-        value={value.month}
-        onChange={(event) => set({ month: event.target.value })}
-      />
+      {months.length > 1 && (
+        <select
+          aria-label="Filter by month taken"
+          value={value.month}
+          onChange={(event) => set({ month: event.target.value })}
+        >
+          <option value="">Any month</option>
+          {months.map((month) => (
+            <option key={month} value={month}>
+              {monthLabel(month)}
+            </option>
+          ))}
+        </select>
+      )}
 
       <label className="check">
         <input

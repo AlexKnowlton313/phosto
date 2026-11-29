@@ -12,7 +12,7 @@ import type { FolderView, PhotoView } from '../api';
 export interface Filters {
   text: string;
   camera: string;
-  /** `YYYY-MM`, straight off `<input type="month">`. */
+  /** `YYYY-MM`, one of the months the library holds. */
   month: string;
   hasRaw: boolean;
   undeveloped: boolean;

@@ -34,11 +34,12 @@ which exist on a page whose payload has no filenames and nothing to click. The
 sign-in form is behind a link that sets `#signin` — a hash rather than a path so
 no CloudFront behaviour or SpaRouting change is involved — and `onSignedIn`
 clears the hash, because `Admin` reads that same hash as the roll to open.
+`App` watches the hash rather than reading it once, so Back and the name link
+on the form's panel both return to the wall.
 
 `Admin.tsx` is a shell and holds only the folder list and which roll is open
 (`location.hash`, read through `useSyncExternalStore`). Everything else belongs
-to one of two views it picks between — `RollIndex` (the roll tiles, the three
-library destinations, sign-out, and the app's only upload) or `RollView` (one contact sheet), with `SharePanel` and
+to one of two views it picks between — `RollIndex` (the album tiles) or `RollView` (one contact sheet), with `SharePanel` and
 `SelectionBar` under the latter. **`RollView` is mounted per roll** —
 `key={folderId}` — so leaving a roll throws its sheet, selection, open frame and
 status line away instead of unsetting them one at a time; there is no
@@ -49,8 +50,8 @@ both `RollIndex` and `RollView` so there is a single sticky element. The primary
 row is the four places: *Photos* (`LIBRARY_ID`), *Albums* (the roll index, an
 empty hash), *Favorites* and *Trash*, then the theme toggle and *Sign out*.
 Inside an album, *Albums* is the underlined one. The secondary row is whatever
-the open screen can do, passed as `children`: *Add photos* on the index;
-*Select all*, *Filter* (Photos only), sort order, *Share album* and *Delete
+the open screen can do, passed as `children`: *Add photos* and *Create
+album* on the index; *Add photos* (Photos only), *Select all*, *Filter* (Photos only), sort order, *Share album* and *Delete
 album* on a sheet. Sign-out lives in `Admin.tsx` and is passed down.
 
 The UI calls a roll an **album**; the code, the API and the data model still
@@ -64,11 +65,22 @@ library call per visit to the index. *New album* is the opposite case — in the
 grid as the **first** tile, because what it produces is a tile. First rather
 than last so its position never moves as albums accumulate.
 
+The index is the one mosaic that is **placed in JS, not by CSS**:
+`packTiles` in `RollIndex.tsx` reads `--cols` back off the grid and gives
+every tile explicit lines. Dense packing could not promise a solid grid there
+— a 2x2 that does not fit jumps a row and leaves paper behind it, and with a
+handful of albums nothing small is left to fill it. The packer places tiles
+the way dense would, grows neighbours into whatever stays open, and if a gap
+is boxed in by 2x2s, gives up the last long album's 2x2 and tries again.
+
 The admin is still folder-first, and **All photos** is a pseudo-roll: `LIBRARY_ID` (`'all'`) is not a folder id the server
 knows, so `Admin.tsx` synthesises a `FolderView` for it and `isLibrary` gates
 everything a real roll has and it doesn't — rename, share, cover, delete roll, and
-Remove from roll. *Add to roll* works from both. Upload is on neither: it lives on
-the roll index, above both of them, because a frame arrives in the library.
+Remove from roll. *Add to roll* works from both. Upload is on Photos and the
+album index, never inside an album, because a frame arrives in the library and
+in no album. Both screens use one `useUpload` hook (`components/useUpload.tsx`),
+which returns the nav button and the status block for the screen to place; on
+Photos a declined filing re-reads the sheet and restarts the pending poll.
 
 **The filter row is Photos only, and folded away behind *Filter*** in the nav;
 it stays open while any filter is set, so a narrowed sheet never hides why. `SheetFilters` holds the row, predicates
@@ -110,10 +122,15 @@ paint, and a failure falls back to `refresh()`. On the favourites sheet an
 unheart drops the frame out of the list and closes the lightbox, rather than
 leaving the open frame to become its neighbour.
 
-The badge itself is a yellow tab with an ink heart in the cell's free corner:
-yellow is the "chosen" fill, and a favourite is a chosen frame. On a mixed sheet
+The badge itself is an accent tab with an ink heart in the cell's free corner:
+the accent is the "chosen" fill, and a favourite is a chosen frame. A selected
+frame steps in off a 6px ink mat (the img's padding, so `object-fit` re-fits
+it), and the number and heart tabs ride in with it. On a mixed sheet
 a favourite also prints at 2x2 from the `large` derivative (see the mosaic
 below); on the Favourites sheet, where every frame is one, nothing is enlarged.
+A share viewer gets the 2x2 and **not** the heart (`hearts={false}` in
+`Share.tsx`): the size is the owner's pick showing, the badge is the owner's
+mark.
 
 **Trash is the second pseudo-roll**, beside *Photos* in the nav and on
 the same terms — `TRASH_ID` (`'trash'`) is not a folder id the server knows, and
@@ -171,25 +188,27 @@ in both the bucket's CORS rule and the HTTP API's `corsPreflight` in
 the dev port means changing both.
 
 Design direction is a **poster wall** (Hallmark's Brutal theme, stamped at the
-top of `styles.css`, tokens in `tokens.css`): near-white stock, ink as 3px
-rules the cells share, Libre Franklin 900 capitals in the heads, zero radius,
+top of `styles.css`, tokens in `tokens.css`): near-white stock, 3px rules,
+Libre Franklin 900 capitals in the heads, zero radius,
 no shadow, and state flips in one frame. Colour belongs to the photographs,
-which print in true colour. Two accents, one job each: acid yellow
-(`--color-accent`) is a fill under ink for chosen, hovered and favourited;
+which print in true colour. Two accents, one job each: `--color-accent`
+(acid yellow, pastel red in dark mode) is a fill under ink for chosen, hovered
+and favourited;
 `--color-danger` is destructive actions only. The tilted yellow "A." stamp is
 the one object off the grid.
 
 **The wall, the roll index and the sheet are one mosaic** (`.mosaic-wrap` >
 `.mosaic`): rows are a 3:2 cell of the column width, read off the wrapper with
 `cqi`, so a `span-big` (2x2) is the same 3:2 twice the size and
-`grid-auto-flow: dense` packs it. What decides a cell's size is always a fact
+`grid-auto-flow: dense` packs it (the album index excepted, above). What decides a cell's size is always a fact
 about the frame: a hash of the id on the homepage (`wallSpans` in `Home.tsx`,
 the first frame leads and the last four stay small so the wall closes square),
-`photoCount >= BIG_ROLL` on the album index, and the heart on a sheet, the
-admin's and a share viewer's alike. Dense
+`photoCount >= BIG_ROLL` on the album index, and the favourite flag on a
+sheet, the admin's and a share viewer's alike. Dense
 packing means a big cell can sit a frame or two out of numeric order; the
-frame numbers are printed, so the sheet still reads. Each cell draws its rule
-as a zero-blur 3px spread so a hole dense could not fill stays paper. Big
+frame numbers are printed, so the sheet still reads. The gutters between
+cells are each cell's zero-blur 3px spread in `--color-rule-inverse`, a
+near-paper cut in either theme rather than an ink rule. Big
 and wide cells load `large`, small ones `thumb`: free in the admin (the cookie
 covers `f/*`), and on the homepage `/api/favorites` signs both per frame.
 

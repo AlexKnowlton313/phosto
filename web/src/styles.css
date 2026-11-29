@@ -7,6 +7,7 @@
 /* Hallmark · note: full bleed past 1440 by request; the mosaics add columns instead of gutters, prose keeps its measure */
 /* Hallmark · note: dark mode by request, light/dark/auto via data-theme and light-dark(); the theme's light stock inverts rather than gaining a second palette */
 /* Hallmark · note: the stamp is rotated 4deg; the brief asked for brutalist with whimsy, and it is the one object off the grid */
+/* Hallmark · note: 10b, a selected frame animates the img padding, one element in a fixed-size cell; a scale cannot fit every cell aspect to an even 6px mat */
 @import '@fontsource/libre-franklin/400.css';
 @import '@fontsource/libre-franklin/700.css';
 @import '@fontsource/libre-franklin/900.css';
@@ -17,7 +18,7 @@
  * Direction: a poster wall. Near-white stock, ink as 3px rules that the cells
  * share, Libre Franklin at 900 in the heads, zero radius, no shadow. Colour
  * belongs to the photographs. Two accents, one job each:
- *   --color-accent  acid yellow, a fill under ink: chosen, hovered, favourited.
+ *   --color-accent  acid yellow (pastel red in dark), a fill under ink: chosen, hovered, favourited.
  *   --color-danger  destructive actions only.
  */
 
@@ -30,8 +31,9 @@
    `data-theme` on <html> or removes it for auto. Every colour is a
    light-dark() pair, so the colour-scheme property alone picks the side and
    no value is written twice. Dark is the same poster inverted: near-black
-   stock, light ink and light 3px rules. The yellow stays yellow with dark type
-   on it, so "chosen" reads the same in both, and every ink-filled cell (the
+   stock, light ink and light 3px rules. The accent turns pastel red at the
+   yellow's lightness, still under dark type, so "chosen" reads the same in
+   both and never as the saturated danger red beside it, and every ink-filled cell (the
    primary button, the count, the sign-in panel, the selection bar) flips to a
    light cell for free, because those cells are drawn from the same tokens. */
 :root {
@@ -46,6 +48,7 @@
   --color-rule-inverse: light-dark(oklch(95% 0.006 95), oklch(10% 0.006 95));
   --color-focus: light-dark(oklch(48% 0.1 110), oklch(82% 0.15 110));
   --color-danger: light-dark(oklch(52% 0.19 27), oklch(68% 0.19 27));
+  --color-accent: light-dark(oklch(90% 0.19 105), oklch(86% 0.1 22));
   --color-scrim: light-dark(
     color-mix(in oklab, oklch(10% 0.006 95) 72%, transparent),
     color-mix(in oklab, oklch(5% 0.006 95) 78%, transparent)
@@ -197,17 +200,6 @@ button {
   color: var(--color-accent-ink);
 }
 
-/* RAW is the owner's negative: inked, so it never reads as one more option. */
-.btn-negatives {
-  background: var(--color-ink);
-  color: var(--color-paper);
-}
-
-.btn-negatives:hover:not(:disabled) {
-  background: var(--color-paper);
-  color: var(--color-ink);
-}
-
 /* ------------------------------------------------------------------- stamp */
 
 /* The one object off the grid: "A." in a yellow block, knocked 4deg askew. */
@@ -229,13 +221,15 @@ button {
 
 /* Every sheet's head: the name set to fill, a ruled data line under it. */
 .edge {
-  padding: var(--space-2xl) var(--app-pad) var(--space-lg);
+  padding: var(--space-xl) var(--app-pad) var(--space-md);
   border-bottom: var(--rule-bar) solid var(--color-rule);
 }
 
+/* A section-size head, not the poster: these are screens you work in, and
+   the first row of frames belongs on the first screen. */
 .edge-name {
   max-width: none;
-  font-size: var(--text-display);
+  font-size: var(--text-section);
   text-transform: uppercase;
   line-height: 1;
 }
@@ -258,6 +252,7 @@ button {
 
 .edge-rename:hover {
   background: var(--color-accent);
+  color: var(--color-accent-ink);
 }
 
 .edge-rename:active {
@@ -269,7 +264,7 @@ button {
 .edge-data {
   display: flex;
   flex-wrap: wrap;
-  margin-top: var(--space-lg);
+  margin-top: var(--space-sm);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -471,7 +466,6 @@ button {
 }
 
 .filters input[type='text'],
-.filters input[type='month'],
 .filters select {
   width: auto;
   min-height: 40px;
@@ -486,10 +480,10 @@ button {
 /* ------------------------------------------------------------------- mosaic */
 
 /*
- * One grid for the wall, the roll index and the sheet. The ink shows through
- * the gaps, so neighbouring cells share one 3px rule. Rows are a 3:2 cell of
+ * One grid for the wall, the roll index and the sheet, cut by 3px paper
+ * gutters the cells share. Rows are a 3:2 cell of
  * whatever the column is, read off the wrapper's width (cqi), so a span of 2x2
- * is the same 3:2 at twice the size and dense packing leaves no ragged rows.
+ * is the same 3:2 at twice the size.
  */
 .mosaic-wrap {
   container-type: inline-size;
@@ -504,10 +498,10 @@ button {
   gap: var(--rule-bar);
 }
 
-/* Each cell draws its own rule into the gap with a hard 3px spread: two
-   neighbours' rules land on the same 3px and read as one, and a hole that
-   dense packing could not fill stays paper rather than turning into an ink
-   block. A rule, not elevation: no blur, no offset. */
+/* Each cell draws the gutter into the gap with a hard 3px spread in the
+   inverse rule colour, a near-paper line in either theme: two neighbours'
+   spreads land on the same 3px and read as one cut between photographs. A
+   rule, not elevation: no blur, no offset. */
 .mosaic > * {
   min-width: 0;
   min-height: 0;
@@ -613,6 +607,24 @@ button {
   gap: var(--space-md);
 }
 
+.signin-home {
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.signin-home:hover {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.signin-home:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
 .home-foot .stamp {
   font-size: var(--text-lg);
 }
@@ -680,13 +692,15 @@ button {
   background: var(--color-paper);
 }
 
-.signin-fields .field:focus-within {
+.signin-fields .field:focus-within,
+.signin-fields .field:focus-within input {
   background: var(--color-accent);
+  color: var(--color-accent-ink);
+  caret-color: currentColor;
 }
 
 .signin-fields .field input {
   border: 0;
-  border-bottom: var(--rule-bar) solid var(--color-rule);
   background: transparent;
   padding-inline: 0;
   font-size: var(--text-lg);
@@ -750,6 +764,7 @@ button {
 
 .roll:hover {
   background: var(--color-accent);
+  color: var(--color-accent-ink);
 }
 
 .roll:active {
@@ -785,6 +800,7 @@ button {
 
 .roll-cover:hover .roll-text {
   background: var(--color-accent);
+  color: var(--color-accent-ink);
 }
 
 .roll-cover:active .roll-text {
@@ -801,7 +817,7 @@ button {
   overflow-wrap: break-word;
 }
 
-.span-big .roll-name {
+.roll-big .roll-name {
   font-size: var(--text-3xl);
 }
 
@@ -828,6 +844,16 @@ button {
   font-size: clamp(3rem, 8cqi, 6rem);
   font-weight: 900;
   line-height: 0.8;
+}
+
+.mosaic > .roll-new:hover:not(:disabled) {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.mosaic > .roll-new:active:not(:disabled) {
+  background: var(--color-ink);
+  color: var(--color-paper);
 }
 
 .roll-new:disabled {
@@ -880,6 +906,7 @@ button {
 /* A wrapper only so the checkbox can be its own control: the frame is a button
    and a button cannot contain one. */
 .cell {
+  --mat: 6px;
   position: relative;
 }
 
@@ -904,7 +931,9 @@ button {
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity var(--dur-short) linear;
+  transition:
+    opacity var(--dur-short) linear,
+    padding var(--dur-short) var(--ease-out);
 }
 
 .frame img.loaded {
@@ -925,13 +954,15 @@ button {
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
   color: var(--color-ink);
+  transition: transform var(--dur-short) var(--ease-out);
 }
 
-.frame:hover .frame-no {
+.cell:hover .frame-no {
   background: var(--color-accent);
+  color: var(--color-accent-ink);
 }
 
-/* Favourited: a yellow tab with an ink heart, always painted. */
+/* Favourited: an accent tab with an ink heart, always painted. */
 .frame-fav {
   position: absolute;
   top: 0;
@@ -945,6 +976,7 @@ button {
   border-bottom: var(--rule-bar) solid var(--color-rule);
   color: var(--color-accent-ink);
   pointer-events: none;
+  transition: transform var(--dur-short) var(--ease-out);
 }
 
 .frame-fav svg {
@@ -952,32 +984,46 @@ button {
   height: 14px;
 }
 
-/* Selected: a thick ink frame inside the cell. An overlay, so the outline
-   property stays free for the focus ring. */
-.frame-selected::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 6px solid var(--color-ink);
-  pointer-events: none;
+/* Selected: the photograph steps in off a 6px ink mat. Padding rather than a
+   scale, because object-fit fills the content box: the frame re-fits inside
+   the mat at its own aspect instead of a cell-sized guess at one. The tabs
+   ride in with it, so nothing is printed over the mat. */
+.frame-selected {
+  background: var(--color-ink);
 }
 
+.frame-selected img {
+  padding: var(--mat);
+}
+
+.frame-selected .frame-no {
+  transform: translate(var(--mat), calc(-1 * var(--mat)));
+}
+
+.frame-selected .frame-fav {
+  transform: translate(calc(-1 * var(--mat)), var(--mat));
+}
+
+/* The number's mirror: the same paper tab in the opposite corner. */
 .frame-check {
   position: absolute;
-  right: var(--space-xs);
-  bottom: var(--space-xs);
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  font-size: var(--text-sm);
+  right: 0;
+  bottom: 0;
+  padding: var(--space-3xs) var(--space-xs);
+  font-size: var(--text-xs);
   font-weight: 900;
-  line-height: 1;
-  border: var(--rule-bar) solid var(--color-rule);
+  line-height: 1.3;
+  border: 0;
+  border-top: var(--rule-bar) solid var(--color-rule);
+  border-left: var(--rule-bar) solid var(--color-rule);
   background: var(--color-paper);
   color: transparent;
   opacity: 0;
+  transition: transform var(--dur-short) var(--ease-out);
+}
+
+.frame-selected ~ .frame-check {
+  transform: translate(calc(-1 * var(--mat)), calc(-1 * var(--mat)));
 }
 
 .cell:hover .frame-check,
@@ -1149,6 +1195,7 @@ button {
 
 .lightbox-nav:hover {
   background: var(--color-accent);
+  color: var(--color-accent-ink);
 }
 
 .lightbox-nav:active {
@@ -1203,7 +1250,6 @@ input[type='text'],
 input[type='email'],
 input[type='password'],
 input[type='number'],
-input[type='month'],
 textarea,
 select {
   min-height: 48px;
@@ -1378,6 +1424,7 @@ textarea {
 
 .shares tbody tr:hover td {
   background: var(--color-accent);
+  color: var(--color-accent-ink);
 }
 
 /* Expired links are listed, not hidden: TTL deletion lags up to 48 hours. */

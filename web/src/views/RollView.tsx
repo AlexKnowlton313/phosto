@@ -23,6 +23,7 @@ import { SharePanel } from '../components/SharePanel';
 import { useSelection } from '../components/selection';
 import { SheetFilters } from '../components/SheetFilters';
 import { AdminNav } from '../components/AdminNav';
+import { useUpload } from '../components/useUpload';
 
 /**
  * The pending-frame poll, bounded.
@@ -85,6 +86,8 @@ interface Props {
   isFavorites: boolean;
   folders?: FolderView[];
   onFolderUpdated: (folder: FolderView) => void;
+  /** Filing an upload into a new album: add it to the shell's list and open it. */
+  onFolderCreated: (folder: FolderView) => void;
   reloadFolders: () => Promise<void>;
   onSignOut: () => void;
 }
@@ -105,6 +108,7 @@ export function RollView({
   isFavorites,
   folders,
   onFolderUpdated,
+  onFolderCreated,
   reloadFolders,
   onSignOut,
 }: Props) {
@@ -208,6 +212,11 @@ export function RollView({
     restart();
     refresh().catch((err: Error) => setError(err.message));
   };
+
+  // Photos offers the upload too, since that is where new frames land. Filing
+  // declined leaves you here, so it re-reads the sheet and starts the poll
+  // that watches the new frames develop.
+  const upload = useUpload({ api, folders, onFolderCreated, onUnfiled: checkAgain });
 
   const renameRoll = async () => {
     // Whitespace-only cancels rather than clearing the name — the dialog resolves
@@ -362,6 +371,8 @@ export function RollView({
         onSignOut={onSignOut}
         disabled={batching}
       >
+        {isLibrary && upload.button}
+
         {/* Here and not in SelectionBar: the bar only exists once something is
             selected, so it cannot be the way *in* to a selection. */}
         {visible && visible.length > 0 && (
@@ -394,7 +405,9 @@ export function RollView({
           </button>
         )}
 
-        <div className="spacer" />
+        {/* Only an album has anything to push right; on its own the spacer
+            would keep an empty trash's row alive. */}
+        {isRoll && <div className="spacer" />}
 
         {/* An album is a sequence; Photos is an inbox and has no record to
             hold the field. Label says the order it is in, not the one it would
@@ -450,6 +463,8 @@ export function RollView({
         onRename={isRoll ? renameRoll : undefined}
         onEditNote={isRoll ? editNote : undefined}
       />
+
+      {isLibrary && upload.status}
 
       {/* All photos only: a roll is already the narrowing, and "in no roll"
           cannot mean anything inside one. */}

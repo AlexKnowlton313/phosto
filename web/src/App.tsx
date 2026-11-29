@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { loadConfig, type AppConfig } from './api';
 import { currentToken } from './auth';
 import { Admin } from './views/Admin';
 import { Home } from './views/Home';
 import { Share } from './views/Share';
 import { SignIn } from './views/SignIn';
+
+const onHashChange = (notify: () => void) => {
+  window.addEventListener('hashchange', notify);
+  return () => window.removeEventListener('hashchange', notify);
+};
 
 /** Share links are the only client-side route: /s/<token>. */
 const shareToken = () => {
@@ -20,12 +25,12 @@ export function App() {
    * Whether the sign-in form is up instead of the public homepage.
    *
    * `#signin` rather than a path so a bookmark still works without touching the
-   * SpaRouting function or adding a CloudFront behaviour — and it is seeded from
-   * the hash rather than watched, because the only thing that changes it is the
-   * link below. Admin reads the same hash as the open roll, so signing in clears
-   * it on the way through.
+   * SpaRouting function or adding a CloudFront behaviour. Watched, not seeded:
+   * Back and the name link on the form both leave by changing the hash. Admin
+   * reads the same hash as the open roll, so signing in clears it on the way
+   * through.
    */
-  const [signingIn, setSigningIn] = useState(() => location.hash === '#signin');
+  const signingIn = useSyncExternalStore(onHashChange, () => location.hash === '#signin');
 
   const token$ = shareToken();
 
@@ -93,7 +98,6 @@ export function App() {
         <Home
           onSignIn={() => {
             location.hash = 'signin';
-            setSigningIn(true);
           }}
         />
       );

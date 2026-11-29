@@ -49,18 +49,21 @@ export function SignIn({
           A.
         </span>
         <div className="signin-mark-foot">
-          <p>Alex Knowlton Photography</p>
+          {/* The way back to the wall: clearing the hash is all it takes. */}
+          <a className="signin-home" href="#">
+            Alex Knowlton Photography
+          </a>
           <ThemeToggle />
         </div>
       </div>
     <form className="signin-form" onSubmit={submit}>
       <div>
         <h1>Sign in</h1>
-        <p className="note">
-          {challenge
-            ? 'Choose a password to finish setting up this account.'
-            : 'Sign in to manage your photographs.'}
-        </p>
+        {/* Only the challenge needs a line: the heading and the button already
+            say what the plain form is for. */}
+        {challenge && (
+          <p className="note">Choose a password to finish setting up this account.</p>
+        )}
       </div>
 
       <div className="signin-fields">

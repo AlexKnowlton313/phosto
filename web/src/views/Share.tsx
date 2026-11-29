@@ -95,6 +95,7 @@ export function Share({ token }: { token: string }) {
           selected={selected}
           onOpen={setOpenIndex}
           onToggle={toggle}
+          hearts={false}
         />
       )}
 

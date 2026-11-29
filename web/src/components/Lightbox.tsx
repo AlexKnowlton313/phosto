@@ -90,6 +90,10 @@ export function Lightbox({
     const restore = opener?.matches(':focus-visible') ?? false;
     if (!restore) opener?.blur?.();
     dialog.current?.showModal();
+    // showModal() focuses the first button, the arrow, and paints its ring.
+    // A pointer opener gets the dialog itself instead; the arrow keys work
+    // from there and Tab still reaches every button.
+    if (!restore) dialog.current?.focus();
     return () => {
       if (restore) opener?.focus?.();
     };
@@ -323,7 +327,7 @@ export function Lightbox({
         {photo.hasRaw && (
           <button
             type="button"
-            className="btn btn-negatives"
+            className="btn"
             onClick={() => onDownload(photo, 'raw')}
           >
             Download RAW

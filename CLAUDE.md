@@ -239,7 +239,7 @@ be renameable, shareable and deletable (deleting it silently clears every
 heart), and each toggle would cost a transaction instead of one `UpdateItem`.
 The flag also rides along in every admin photo payload and in a share's, which
 is what makes the heart badge, and the 2x2 cell a favourite gets on a sheet,
-cost no extra request. Sending it to a share viewer gives nothing away: the
+cost no extra request. A share viewer gets the 2x2 but not the badge. Sending it to a share viewer gives nothing away: the
 favourites are the public homepage.
 
 ponytail: the public list is a filtered read of the whole `LIB` partition,
@@ -262,14 +262,15 @@ A JPEG and a RAW sharing a basename (`XT300024.JPG` + `.RAF`) are **one** photo
 with `hasRaw: true`. That pairing is why uploads are requested as a batch. The
 JPEG wins as the preview source; the RAF path only runs for RAW-only photos. The
 batch is capped at 200 files in `createUploads`; the admin UI slices to that cap
-in `batchFiles` (`RollIndex.tsx`) and issues the slices in parallel. **A basename
+in `batchFiles` (`components/useUpload.tsx`) and issues the slices in parallel. **A basename
 group is packed whole**, never split across two calls — a pair that straddles a
 slice becomes two photographs with different ids instead of one frame with
 `hasRaw`, and nothing afterwards can pair them back up.
 
 `POST /api/uploads` takes **no folder**, and it is the only way a photograph
-enters the library. The UI offers it from exactly one place — *Add photos* on the
-roll index — so there is never a "which roll did this go to". Frames land with no
+enters the library. The UI offers it as *Add photos* on Photos and on the album
+index, never inside an album, so there is never a "which roll did this go to";
+both run the one `useUpload` hook. Frames land with no
 membership; filing them is `PUT /api/folders/<id>/photos`, the same route *Add to
 roll…* uses. The upload flow offers that as a dialog when the uploads finish —
 `requestUploads` already returned the ids, so filing needs no trip through All
@@ -308,8 +309,8 @@ putting compute in the image path.
 
 ## Importing
 
-Through the admin UI only — *Add photos* on the roll index, which is the single
-code path that can create a photograph. A card of any size goes in one gesture:
+Through the admin UI only — *Add photos* on Photos or the album index, both
+`useUpload`, the single code path that can create a photograph. A card of any size goes in one gesture:
 the client slices it into 200-file calls (see `batchFiles` above).
 
 Before a byte moves it compares the picked filenames' stems against the

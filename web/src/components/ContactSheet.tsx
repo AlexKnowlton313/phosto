@@ -7,6 +7,8 @@ interface Props {
   onOpen: (index: number) => void;
   /** `order` is the sheet's photoIds, passed only on a shift-click range. */
   onToggle: (photoId: string, order?: string[]) => void;
+  /** The heart badge is the owner's mark. A share viewer still gets the 2x2. */
+  hearts?: boolean;
 }
 
 /**
@@ -20,6 +22,7 @@ function Frame({
   photo,
   index,
   big,
+  heart,
   selected,
   selecting,
   onOpen,
@@ -28,6 +31,7 @@ function Frame({
   photo: PhotoView;
   index: number;
   big: boolean;
+  heart: boolean;
   selected: boolean;
   selecting: boolean;
   onOpen: () => void;
@@ -75,8 +79,8 @@ function Frame({
 
         {/* Top corner, opposite the number and the checkmark, and always
             visible — the whole point is to spot a favourite at a glance in a
-            roll. A yellow tab, because yellow is the "chosen" fill. */}
-        {photo.favoritedAt && (
+            roll. An accent tab, because the accent is the "chosen" fill. */}
+        {heart && (
           <span className="frame-fav" role="img" aria-label="Favorite">
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path
@@ -103,7 +107,7 @@ function Frame({
   );
 }
 
-export function ContactSheet({ photos, selected, onOpen, onToggle }: Props) {
+export function ContactSheet({ photos, selected, onOpen, onToggle, hearts = true }: Props) {
   // A favourite takes a 2x2 cell and the large derivative to fill it, so the
   // frames the owner picked are the ones that jump out of a roll. Only when
   // the sheet is mixed: on the Favourites sheet every frame would be big, and
@@ -125,6 +129,7 @@ export function ContactSheet({ photos, selected, onOpen, onToggle }: Props) {
             photo={photo}
             index={index}
             big={mixed && Boolean(photo.favoritedAt) && photo.ready}
+            heart={hearts && Boolean(photo.favoritedAt)}
             selected={selected.has(photo.photoId)}
             selecting={selected.size > 0}
             onOpen={() => onOpen(index)}
