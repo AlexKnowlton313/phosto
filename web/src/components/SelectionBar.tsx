@@ -226,9 +226,9 @@ export function SelectionBar({
   };
 
   /**
-   * Throws the selection away. Reversible now — the frames keep every byte and
-   * sit in the trash until they are restored or destroyed — so this no longer
-   * wears safelight red, and the confirm is about the rolls they leave rather
+   * Throws the selection away. Reversible — the frames keep every byte and sit
+   * in the trash until they are restored or destroyed — so this does not wear
+   * safelight red, and the confirm is about the rolls they leave rather
    * than about losing a negative.
    */
   const trashSelected = async () => {
@@ -339,7 +339,7 @@ export function SelectionBar({
           rid of this" is almost always "take it out of this roll", and the twin
           sitting beside it is a misclick. Throwing a photograph away is offered
           from All photos only, where it is unambiguous — there is no roll it
-          could have meant instead. Neither one loses a negative any more: the
+          could have meant instead. Neither one loses a negative: the
           only button that can is Destroy permanently, in the trash. */}
       {isLibrary ? (
         <button

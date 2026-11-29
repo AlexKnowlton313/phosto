@@ -23,16 +23,15 @@ const photoPk = (photoId: string) => `PHOTO#${photoId}`;
 
 /**
  * Every photo hangs off one `gsi1` partition, which is what makes "all photos" a
- * single query now that no folder owns anything.
+ * single query, since no folder owns anything.
  *
  * ponytail: single LIB partition, bucket by year if the library outgrows one query.
- * At 835 photos it is one page and a fraction of a read unit.
  */
 const LIBRARY_PK = 'LIB';
 
 /**
  * A membership's sort position inside its folder, and the reason the `PHOTO#`
- * prefix is here: `gsi1pk = FOLDER#<id>` now holds both the folder's shares
+ * prefix is here: `gsi1pk = FOLDER#<id>` holds both the folder's shares
  * (`SHARE#…`) and its photos, so each is a `begins_with` query on the same
  * overloaded partition.
  *
@@ -232,8 +231,7 @@ async function queryGsi1(pk: string, skPrefix?: string): Promise<unknown[]> {
  * and `listTrash` is exactly its complement.
  *
  * ponytail: filtered after the read, so a trashed frame still costs a read unit.
- * The whole partition is one page today; give the trash its own `gsi1pk` if it
- * ever holds enough for that to matter.
+ * Give the trash its own `gsi1pk` if it ever holds enough for that to matter.
  */
 export const listLibrary = async () =>
   ((await queryGsi1(LIBRARY_PK)) as Photo[]).filter((p) => !p.deletedAt);
@@ -524,8 +522,8 @@ export async function restorePhoto(photo: Photo): Promise<void> {
       TableName: TABLE,
       Key: { pk: photoPk(photo.photoId), sk: 'META' },
       UpdateExpression: 'REMOVE #deletedAt, #wasIn',
-      // Aliased like every other name in this file. Neither is a reserved word
-      // today, but the reserved list is ~570 entries long and reads nothing like
+      // Aliased like every other name in this file. Neither is a reserved word,
+      // but the reserved list is ~570 entries long and reads nothing like
       // a rule, so nothing here spells an attribute name out.
       ExpressionAttributeNames: { '#deletedAt': 'deletedAt', '#wasIn': 'wasIn' },
       ConditionExpression: 'attribute_exists(pk)',

@@ -443,10 +443,9 @@ export function saveAs({ url, filename }: DownloadTarget) {
  * URL is signed immediately before its download: DOWNLOAD_TTL is five minutes
  * and a long batch would outlive URLs minted up front.
  *
- * It no longer stops at the first error. An expired link does refuse every
- * remaining frame, but so does the summary — `Downloaded 0 of 40` reads the same
- * as stopping did, while a transient failure on frame 12 no longer abandons 13
- * through 40. Returns the ids that did not land so the caller can narrow the
+ * It does not stop at the first error: a transient failure on frame 12 should not
+ * abandon 13 through 40, and an expired link reads plainly enough in the summary
+ * (`Downloaded 0 of 40`). Returns the ids that did not land so the caller can narrow the
  * selection to them; pressing the button again retries exactly those.
  */
 export async function downloadEach(

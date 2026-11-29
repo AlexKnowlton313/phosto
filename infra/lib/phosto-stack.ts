@@ -206,11 +206,9 @@ export class PhostoStack extends cdk.Stack {
       runtime: lambda.Runtime.NODEJS_24_X,
       architecture: lambda.Architecture.ARM_64,
       // 1769 MB is exactly one vCPU — below it Lambda hands out a fraction, and
-      // opening a share is now CPU-bound: it signs a URL per derivative per photo,
+      // opening a share is CPU-bound: it signs a URL per derivative per photo,
       // which is ~400 RSA operations for a 200-frame roll. At 512 MB that was
-      // ~1.6s of signing; here it is ~540ms. Roughly cost-neutral, since duration
-      // falls about as fast as the per-ms price rises, and it stays inside the
-      // 400k GB-s permanent free tier either way.
+      // ~1.6s of signing; here it is ~540ms, for about the same cost.
       memorySize: 1769,
       timeout: cdk.Duration.seconds(15),
       bundling,
@@ -336,9 +334,9 @@ export class PhostoStack extends cdk.Stack {
      *
      * The obvious alternative — mapping 403/404 to /index.html via the
      * distribution's custom error responses — is wrong here, because those apply
-     * to every behavior. An unsigned request for f/<id>/<photo>/thumb.webp would
+     * to every behavior. An unsigned request for f/<photo>/thumb.webp would
      * come back as `200 text/html` instead of a refusal, which hands <img> tags an
-     * HTML page rather than an error and hides expired share cookies behind what
+     * HTML page rather than an error and hides expired signed URLs behind what
      * looks like a success. A function attached to this one behavior leaves the
      * photo and API behaviors to fail honestly.
      */
@@ -447,11 +445,10 @@ function handler(event) {
     });
 
     /*
-     * Hiding a frame moves its bytes out of the share's key prefix, but a POP
-     * that already cached the visible URL keeps serving it — derivatives carry
-     * `immutable, max-age=1y` — and reopening the share mints a fresh cookie
-     * that still covers that URL. Without an invalidation, hiding revokes
-     * nothing at the edge, which is the entire point of the feature.
+     * Destroying a frame removes its bytes at the origin, but a POP that already
+     * cached a derivative keeps serving it — they carry `immutable, max-age=1y`.
+     * `deleteObjects()` in the API invalidates `/f/<photo>/*` for that, and
+     * `invalidatePreviews()` does `/s/*` when a cover goes.
      *
      * The id travels through SSM rather than an environment variable because
      * the distribution is downstream of the API function: Distribution → HttpApi

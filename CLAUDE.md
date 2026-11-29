@@ -9,8 +9,7 @@ pointers into it, so a frame can be in several rolls or none. Unlisted share lin
 per roll, RAW files owner-only. The homepage is a wall of favourites — signed
 thumbnails, no captions, nothing clickable — and the sign-in form is a link at
 the foot of it. Live at `photos.alex-knowlton.com`, single admin,
-~$0.29/month all-in — of which ~$0.20 is storage once RAW ages into Glacier IR
-(`COSTS.md`).
+~$0.29/month all-in — of which ~$0.20 is storage once RAW ages into Glacier IR.
 
 Two more memory files load on demand: `functions/CLAUDE.md` (adding an API route,
 the derivative pipeline) and `web/CLAUDE.md` (the admin UI and share view). This
@@ -23,8 +22,8 @@ looking for one, and don't imply coverage that doesn't exist. The verification l
 is `npm run typecheck`, then `npm run diff` to read the CloudFormation change, then
 the access-control canary described below.
 
-`npx react-doctor` lints `web/` and currently scores 85. Three warnings, all
-known: `async-await-in-loop` twice — both loops are sequential on purpose, one
+`npx react-doctor` lints `web/`. Its known warnings are deliberate:
+`async-await-in-loop` twice — both loops are sequential on purpose, one
 because concurrent membership changes contend on a roll's `photoCount` in
 DynamoDB, the other because browsers drop a burst of programmatic downloads —
 and `no-giant-component` on `RollView` and `Lightbox`, which are one screen and
@@ -71,7 +70,7 @@ both:
 ### How a share is authorised
 
 There is no compute in the image path — CloudFront serves derivatives straight
-from S3, which is what makes this cost $0.29/month — so the only authorization
+from S3 — so the only authorization
 primitive available is *a signature over a URL pattern*. A CloudFront policy
 permits exactly one `Resource` statement with `*`/`?` wildcards, and a photo in
 three rolls has one set of bytes under no roll's prefix. **There is therefore no
@@ -222,12 +221,12 @@ One DynamoDB table, reached only through `functions/shared/db.ts`:
 
 **A photo is owned by nobody.** It is a row in one library; a folder is a set of
 pointers at rows. That is what lets one frame appear in several rolls, and it is
-why deleting a folder can no longer destroy an image — nothing lives *inside* one.
+why deleting a folder cannot destroy an image — nothing lives *inside* one.
 
 `gsi1` is overloaded three ways: `gsi1pk = ROOT` lists every folder, `gsi1pk = LIB`
 lists every photo, and `gsi1pk = FOLDER#<id>` holds both that folder's shares
 (`SHARE#…`) and its photos (`PHOTO#…`) — two `begins_with` queries on one
-partition. `LIB` is a single partition; at 835 photos that is one page, and the
+partition. `LIB` is a single partition, and the
 `ponytail:` comment on `LIBRARY_PK` names the upgrade path.
 
 **A favourite is a flag on the photograph, not a roll.** `favoritedAt` sits on
@@ -241,9 +240,8 @@ The flag also rides along in every admin photo payload, which is what makes the
 ♥ badge on a frame in any other roll cost no extra request.
 
 ponytail: the public list is a filtered read of the whole `LIB` partition,
-uncached, on an unauthenticated route — ~27 RRU and one signature per favourite
-per visit. Put a short CloudFront cache on `/api/favorites` if crawlers ever make
-that a number worth naming.
+uncached, on an unauthenticated route — one signature per favourite per visit.
+Put a short CloudFront cache on `/api/favorites` if crawlers ever make that hurt.
 
 A trashed photo keeps `gsi1pk = LIB`: `listLibrary` and `listTrash` are the same
 query with opposite filters on `deletedAt`, so the trash costs no second
@@ -276,8 +274,7 @@ photos. Declining is a first-class answer and lands on *All photos*, which is
 where the frames are either way.
 
 Attach and detach carry **no batch cap**: each is one transaction and touches no
-S3. The old move route was capped at ten because every photo cost a transaction
-plus two `CopyObject`s against a 15-second timeout.
+S3.
 
 `DELETE /api/folders/<id>` never refuses. It cascades the folder's memberships and
 its shares, and every photograph survives in the library. Nothing guards it,
@@ -317,8 +314,7 @@ library's basenames and warns if any already exist. A name match is a **hint,
 not a fact** — two cards can both hold `DSCF0001` — so it confirms rather than
 refuses. Nothing detects a true duplicate: that would need content hashing or an
 index on `basename`, and the realistic mistake is the same card mounted twice,
-which the name check catches. Getting it wrong costs ~8.6 GB, or about $0.20/month
-forever, for bytes nobody wants.
+which the name check catches.
 
 ## Operational notes
 

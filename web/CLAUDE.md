@@ -17,8 +17,7 @@ what hid the `max-height` bug the landmines list names.
 **`RollView`'s pending-frame poll has a ceiling and must keep one** —
 `usePendingPoll`, `POLL_ROUNDS` × `POLL_MS`, two minutes. It re-reads the whole library each round,
 so a frame that can never develop turned an open tab into ~900 `listLibrary`
-calls an hour: at 835 frames that is roughly the entire gallery's monthly cost
-per day, and most of the Lambda free tier the rest of the app shares. When it
+calls an hour. When it
 lapses the sheet says so and offers *Check again* rather than a spinner that
 lies, and `ContactSheet` flips the cell from DEVELOPING to STUCK at the same
 two minutes, off `uploadedAt`.
@@ -27,7 +26,7 @@ two minutes, off `uploadedAt`.
 Cognito, so a share viewer never loads the auth path; everything else is the admin
 UI behind sign-in.
 
-**`/` is not the sign-in form any more.** With no token, `App` renders `Home` —
+**`/` is not the sign-in form.** With no token, `App` renders `Home` —
 the favourites wall, from `GET /api/favorites`, which is signed thumbnails and
 photo ids and nothing else. It deliberately does not reuse `ContactSheet`: that
 component is built around selection, frame numbers and the lightbox, none of
@@ -48,11 +47,10 @@ folder-changed reset effect to keep in step with the state it resets.
 **The roll index grid holds rolls and nothing else.** Every tile in it is a
 folder record, so every tile can carry a cover; the three pseudo-rolls — All
 photos, Favourites, Trash — are buttons in the sticky toolbar instead, on the
-left of the spacer with the verbs (*Add photos*, *Sign out*) on the right. They
-were tiles once and it read wrong twice over: a grid that mixed views of the
-library with rolls, and three tiles carrying no frame count, which none of them
-can read without a library call per visit to the index. *New roll* went the
-other way — out of the toolbar and into the grid as the **first** tile, a dashed
+left of the spacer with the verbs (*Add photos*, *Sign out*) on the right. As
+tiles they would mix views of the library with rolls, and carry no frame count,
+which none of them can read without a library call per visit to the index.
+*New roll* is the opposite case — in the grid as the **first** tile, a dashed
 `.roll-new` slot, because what it produces is a tile. First rather than last so
 its position never moves as rolls accumulate.
 
@@ -113,7 +111,7 @@ sort order, share, delete roll. The trash reads `/api/trash`, applies no
 filters, keeps its thrown-away order, and does not poll for pending frames —
 nothing in the bin is developing. Its `SelectionBar` returns early with two
 buttons of its own: *Restore*, and *Destroy permanently* in safelight red. That
-red is now the only one in the app that can lose a photograph.
+red is the only one in the app that can lose a photograph.
 
 Every question the admin asks goes through `useDialog()`
 (`components/Dialog.tsx`) — a native `<dialog>` + `showModal()`, so the focus

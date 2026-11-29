@@ -30,8 +30,7 @@ import { SheetFilters } from '../components/SheetFilters';
  * seconds; anything still pending after two minutes is stuck, not slow. The
  * ceiling is the point — a frame that can *never* develop (a RAW-only .CR3 has
  * no preview extractor) had an open tab re-reading the whole library every four
- * seconds indefinitely: ~900 calls an hour, which is more DynamoDB read than the
- * entire gallery costs in a month. Raise the count if a slow batch ever outruns
+ * seconds indefinitely, ~900 calls an hour. Raise the count if a slow batch ever outruns
  * it; do not remove it.
  */
 const POLL_MS = 4000;
@@ -274,7 +273,7 @@ export function RollView({
   };
 
   /**
-   * Throws one frame away. Not safelight red and it no longer says permanently,
+   * Throws one frame away. Not safelight red and it does not say permanently,
    * because it is not: the frame goes to the trash with its bytes intact and
    * comes back from there. Emptying the trash is the irreversible half.
    */

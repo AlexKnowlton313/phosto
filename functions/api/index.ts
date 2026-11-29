@@ -42,7 +42,7 @@ const BUCKET = process.env.BUCKET_NAME!;
 const DOMAIN = process.env.DOMAIN_NAME!;
 
 const SESSION_TTL = 60 * 60 * 8; // admin cookies, matches the Cognito token life
-const SHARE_TTL = 60 * 60 * 12; // viewer cookies; the share itself expires separately
+const SHARE_TTL = 60 * 60 * 12; // signed URLs for shares and the homepage; the share itself expires separately
 const DOWNLOAD_TTL = 60 * 5; // one-off signed URLs for originals and RAWs
 const UPLOAD_TTL = 60 * 60; // presigned PUT, generous enough for a 30MB RAF
 
@@ -116,7 +116,7 @@ interface Presentation {
    * The admin holds a cookie covering the whole `f/*` prefix, so its URLs stay
    * relative and cost nothing — signing a 200-frame grid on every page load would
    * be ~400 RSA operations for a credential the browser already has. A share
-   * holds no cookie at all: photos are no longer under a folder prefix, so there
+   * holds no cookie at all: photos are not under a folder prefix, so there
    * is no wildcard that names exactly this roll and each object is granted on its
    * own.
    */
@@ -192,9 +192,9 @@ const asAdmin = (photos: Photo[]) =>
  * `listLibrary` filters the trash, so a favourite thrown away stops appearing
  * here without anything clearing the flag: restoring it puts it back.
  *
- * ponytail: the whole LIB partition read per request, ~27 RRU / $0.0000034, and
- * one signature per favourite. Uncached and unauthenticated — put a short
- * CloudFront cache on this one path if crawlers ever make that a number.
+ * ponytail: the whole LIB partition read per request, and one signature per
+ * favourite. Uncached and unauthenticated — put a short CloudFront cache on this
+ * one path if crawlers ever make that hurt.
  */
 async function listFavorites() {
   const photos = (await db.listLibrary())
@@ -339,9 +339,8 @@ async function createUploads(event: APIGatewayProxyEventV2) {
  * record, because `derivedAt` belongs to derive.
  *
  * `bucket.grantReadWrite(apiFn)` already covers the copy, so there is no IAM
- * change. A source that has aged into Glacier Instant Retrieval costs $0.03/GB to
- * read and comes back as STANDARD — $0.0009 for a 29MB RAF, and the lifecycle
- * rule puts it back within 30 days. Not worth a HeadObject to defend against.
+ * change. A source in Glacier Instant Retrieval comes back as STANDARD, and the
+ * lifecycle rule moves it back.
  */
 async function redevelop(photoId: string) {
   const photo = await db.getPhoto(photoId);
@@ -397,7 +396,7 @@ const photoObjectKeys = (photo: Photo) => [
  * Removes objects and drops them from the edge, together, because they are the
  * same operation seen from two places.
  *
- * Two things were learned once each and then not applied to the other callers.
+ * Two things every caller would otherwise have to get right.
  * `DeleteObjects` reports per-key failures in the *response* rather than by
  * throwing, so an unchecked partial delete returns success on a frame that is
  * still fully readable. And derivatives carry `immutable, max-age=1y`, so
@@ -437,7 +436,7 @@ async function deleteObjects(keys: string[]) {
  * Puts a photograph in the trash — every folder loses it at once, and nothing is
  * destroyed.
  *
- * This is what `DELETE /api/photos/<id>` does now. It touches S3 not at all: the
+ * This is `DELETE /api/photos/<id>`. It touches S3 not at all: the
  * bytes stay exactly where they are, which is what makes Restore a record edit
  * rather than an exercise in bucket versioning, and what lets the trash render
  * as an actual contact sheet instead of a list of filenames.
@@ -500,9 +499,8 @@ async function restorePhoto(photoId: string) {
  * Destroys the photograph. The only route in the API that can lose an image, and
  * it can only reach one that has already been thrown away.
  *
- * This is the old `destroyPhoto` unchanged — `deleteObjects` with its `Errors`
- * check and its collapsed `/f/<photo>/*` invalidation, then the row. No cover
- * check: the memberships went when the frame was trashed, which is also why
+ * `deleteObjects` with its `Errors` check and its collapsed `/f/<photo>/*`
+ * invalidation, then the row. No cover check: the memberships went when the frame was trashed, which is also why
  * `db.deletePhoto` finds none left to unpick.
  */
 async function purgePhoto(photoId: string) {
@@ -627,10 +625,9 @@ async function photoMemberships(event: APIGatewayProxyEventV2) {
  *
  * Fanned out over folders, not photos — N queries for N rolls. `photoMemberships`
  * above is the other axis and is the wrong one here: it would be one query per
- * frame, 653 of them for All photos.
+ * frame.
  *
- * ponytail: N small queries per All-photos load. Measured at 4 rolls and 648
- * memberships: 27 RRU, $0.0000034 a call. The upgrade is a `folders` set
+ * ponytail: N small queries per All-photos load. The upgrade is a `folders` set
  * denormalised onto the photo record inside the attach/detach transactions —
  * take it only if the roll count makes this hurt, and note that `deleteFolder`
  * drops memberships outside those transactions, so its cascade would have to
@@ -704,8 +701,8 @@ async function openShare(token: string) {
   // Awaited, not fired and forgotten: Lambda freezes the container at response.
   await db.recordShareView(share.tokenHash);
 
-  // Still building. `photoCount` below reads off the filtered list, which is why
-  // the share's count is right for free.
+  // Undeveloped frames are left out. `photoCount` below reads off the filtered
+  // list, which is why the share's count is right for free.
   const photos = (await db.listPhotos(share.folderId))
     .filter((p) => p.derivedAt)
     .sort(byTakenAtDesc);
@@ -749,7 +746,7 @@ async function shareDownload(token: string, photoId: string) {
   if (!share.allowDownload) throw new HttpError(403, 'Download not allowed');
 
   // Membership is checked here rather than inferred from the photo, because the
-  // photo no longer knows which rolls it is in. Without this a share could name
+  // photo does not know which rolls it is in. Without this a share could name
   // any photoId in the library and get an original back.
   const inFolder = (await db.listPhotoMemberships(photoId)).some(
     (m) => m.folderId === share.folderId,
@@ -952,9 +949,6 @@ const routes: Array<{
       if (patch.name !== undefined && !patch.name?.trim()) {
         throw new HttpError(400, 'name cannot be empty');
       }
-      // `shareCover` streams the cover with no cookie at all, so a frame that is
-      // not in this roll would be published at 2400px to anyone holding its share
-      // URL — through a route that only ever looks at the folder record.
       // Written straight into the record, so it cannot be an arbitrary string.
       if (
         patch.sortOrder !== undefined &&
@@ -963,6 +957,9 @@ const routes: Array<{
       ) {
         throw new HttpError(400, 'sortOrder must be "newest" or "oldest"');
       }
+      // `shareCover` streams the cover with no cookie at all, so a frame that is
+      // not in this roll would be published at 2400px to anyone holding its share
+      // URL — through a route that only ever looks at the folder record.
       if (patch.coverPhotoId !== undefined) {
         const inFolder = (await db.listPhotoMemberships(patch.coverPhotoId)).some(
           (m) => m.folderId === folderId,
@@ -1002,7 +999,7 @@ const routes: Array<{
   },
   {
     // Attach and detach. Not the same thing as destroying the photograph, which
-    // is `DELETE /api/photos/<id>` and is the only route that can lose an image.
+    // is `DELETE /api/trash/<id>` and is the only route that can lose an image.
     method: 'PUT',
     pattern: /^\/api\/folders\/([\w-]+)\/photos$/,
     admin: true,
@@ -1078,6 +1075,17 @@ const routes: Array<{
     handle: (_e, [photoId]) => setFavorite(photoId, false),
   },
 
+  {
+    method: 'POST',
+    pattern: /^\/api\/photos\/([\w-]+)\/(original|raw)$/,
+    admin: true,
+    handle: async (_e, [photoId, kind]) => {
+      const photo = await db.getPhoto(photoId);
+      if (!photo) throw new HttpError(404, 'Photo not found');
+      return json(200, await downloadPayload(photo, kind === 'raw'));
+    },
+  },
+
   // --- the trash
   {
     method: 'GET',
@@ -1091,16 +1099,6 @@ const routes: Array<{
     pattern: /^\/api\/trash\/([\w-]+)$/,
     admin: true,
     handle: (_e, [photoId]) => purgePhoto(photoId),
-  },
-  {
-    method: 'POST',
-    pattern: /^\/api\/photos\/([\w-]+)\/(original|raw)$/,
-    admin: true,
-    handle: async (_e, [photoId, kind]) => {
-      const photo = await db.getPhoto(photoId);
-      if (!photo) throw new HttpError(404, 'Photo not found');
-      return json(200, await downloadPayload(photo, kind === 'raw'));
-    },
   },
   {
     method: 'GET',

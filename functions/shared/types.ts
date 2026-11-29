@@ -25,7 +25,7 @@ export interface Folder {
  *
  * There is no `folderId` here and none in any key it names. A photo is a row in
  * one library; a folder is a set of pointers at rows. That is what lets one frame
- * appear in several rolls, and it is why deleting a roll can no longer destroy an
+ * appear in several rolls, and it is why deleting a roll cannot destroy an
  * image — nothing lives *inside* a folder to be taken down with it.
  */
 export interface Photo {

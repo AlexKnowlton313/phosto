@@ -79,11 +79,11 @@ export function RollIndex({ api, config, folders, onFolderCreated, loadError }: 
    * "You have uploaded these names before." A basename match is a hint, not a
    * fact — two cards really can both hold DSCF0001 — so this warns and lets the
    * upload through. The realistic mistake it catches is the same card mounted
-   * twice, which is 8.6 GB of duplicate bytes nobody wants.
+   * twice.
    *
    * ponytail: one `listLibrary` per upload gesture rather than plumbing the
    * library through Admin into a view that otherwise has no use for it. Same
-   * query All photos runs, ~27 RRU. Lift it up if the index ever needs the
+   * query All photos runs. Lift it up if the index ever needs the
    * photos for something else.
    */
   const confirmDuplicates = async (list: File[]) => {
@@ -315,7 +315,7 @@ export function RollIndex({ api, config, folders, onFolderCreated, loadError }: 
 
       {shown && <p className="error" style={{ padding: '16px 24px' }}>{shown}</p>}
 
-      {/* Rolls and nothing else now — every tile here is a folder record, and
+      {/* Rolls and nothing else — every tile here is a folder record, and
           every one of them can carry a cover. */}
       <div className="rolls">
         {/* First rather than last: it is the only way to make a roll, and a

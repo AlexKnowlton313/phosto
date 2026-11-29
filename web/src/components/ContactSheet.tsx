@@ -154,7 +154,7 @@ export function SkeletonSheet() {
 
 /**
  * The sheet with nothing on it. Two different nothings, and telling them apart
- * is the point: a filter that excludes all 835 frames must not read as a library
+ * is the point: a filter that excludes every frame must not read as a library
  * that lost them.
  */
 export function EmptySheet({

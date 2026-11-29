@@ -76,8 +76,6 @@ the wrong shape for the whole library (one query per frame). `GET /api/membershi
 queries once per *folder* and returns every membership keyed by photo id, which is
 what All photos filters *unfiled* on and what tells the lightbox which rolls a frame
 is in. Neither needs an IAM change; both are DynamoDB reads the API already holds.
-Measured against the live table — 4 rolls, 648 memberships — the folder-side fan-out
-is 27 RRU, $0.0000034 a call.
 
 Membership cannot ride along on the library payload, and this is worth knowing
 before someone tries: membership hangs off the **photo's** partition under a
