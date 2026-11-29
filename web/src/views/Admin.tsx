@@ -8,6 +8,7 @@ import {
   type FolderView,
   type TokenSource,
 } from '../api';
+import { signOut } from '../auth';
 import { RollIndex } from './RollIndex';
 import { RollView } from './RollView';
 
@@ -77,6 +78,15 @@ export function Admin({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [getToken]);
 
+  // Clear the CloudFront cookies too, or images stay reachable for the rest of
+  // the session TTL after signing out. A failure here must not block the local
+  // sign-out.
+  const onSignOut = async () => {
+    await api.endSession().catch(() => {});
+    signOut(config);
+    location.reload();
+  };
+
   const reloadFolders = useCallback(async () => {
     setFolders((await api.listFolders()).folders);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -85,7 +95,7 @@ export function Admin({
   // Synthesised so the roll view can read `folder.name` without branching on
   // every line. Its `photoCount` is the sheet's own length, so it stays 0 here.
   const current: FolderView | undefined = isLibrary
-    ? { folderId: LIBRARY_ID, name: 'All photos', createdAt: '', photoCount: 0 }
+    ? { folderId: LIBRARY_ID, name: 'Photos', createdAt: '', photoCount: 0 }
     : isTrash
       ? { folderId: TRASH_ID, name: 'Trash', createdAt: '', photoCount: 0 }
       : isFavorites
@@ -106,7 +116,7 @@ export function Admin({
     return (
       <RollIndex
         api={api}
-        config={config}
+        onSignOut={onSignOut}
         folders={folders}
         onFolderCreated={(folder) => {
           setFolders((prev) => [folder, ...(prev ?? [])]);
@@ -132,6 +142,7 @@ export function Admin({
         setFolders((prev) => prev?.map((f) => (f.folderId === folder.folderId ? folder : f)))
       }
       reloadFolders={reloadFolders}
+      onSignOut={onSignOut}
     />
   );
 }

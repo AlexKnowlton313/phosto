@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { loadFavorites, savedShares } from '../api';
+import { ThemeToggle } from '../components/ThemeToggle';
 
 /**
  * What anyone who is not signed in gets: the favourites, and no way further in.
@@ -7,14 +8,15 @@ import { loadFavorites, savedShares } from '../api';
  * Deliberately not a `ContactSheet`. That component is built around selection,
  * frame numbers and the lightbox, none of which exist here — these frames are
  * not clickable, carry no filename and have no download route behind them. The
- * payload is signed thumbnails and photo ids, so there is nothing else to show
+ * payload is signed thumb and large URLs and photo ids, so there is nothing else to show
  * even if something wanted to.
  */
 export function Home({ onSignIn }: { onSignIn: () => void }) {
-  const [photos, setPhotos] = useState<Array<{ photoId: string; thumb: string }>>();
+  const [photos, setPhotos] = useState<Array<{ photoId: string; thumb: string; large: string }>>();
   const [failed, setFailed] = useState(false);
   // Read once: localStorage is synchronous and nothing on this page changes it.
   const [shares] = useState(savedShares);
+  const spans = useMemo(() => photos && wallSpans(photos.map((p) => p.photoId)), [photos]);
 
   useEffect(() => {
     loadFavorites()
@@ -24,18 +26,11 @@ export function Home({ onSignIn }: { onSignIn: () => void }) {
 
   return (
     <>
-      <header className="edge">
-        <h1 className="edge-name">Photographs</h1>
-        <div className="edge-data">
-          {/* Only once the list has landed: "0 frames" while it is in flight
-              reads as an empty gallery rather than a loading one. */}
-          {photos && (
-            <span>
-              {photos.length} {photos.length === 1 ? 'frame' : 'frames'}
-            </span>
-          )}
-          <span>selected work</span>
-        </div>
+      <header className="home-mast">
+        <h1 className="home-name">Alex Knowlton Photography</h1>
+        <span className="stamp" aria-hidden="true">
+          A.
+        </span>
       </header>
 
       {/* Links this browser has opened. Plain links: each click is a normal
@@ -51,7 +46,7 @@ export function Home({ onSignIn }: { onSignIn: () => void }) {
         </nav>
       )}
 
-      {/* Nothing to do about it and nobody here who could — one line, and the
+      {/* Nothing to do about it and nobody here who could: one line, and the
           sign-in link below is still the way in. */}
       {failed && (
         <p className="note" style={{ padding: '16px 24px' }}>
@@ -59,19 +54,23 @@ export function Home({ onSignIn }: { onSignIn: () => void }) {
         </p>
       )}
 
-      {photos && photos.length > 0 && (
-        // alt="" throughout: there is no filename in this payload and inventing
+      {photos && photos.length > 0 && spans && (
+        // alt="""" throughout: there is no filename in this payload and inventing
         // a description per frame would be worse than announcing the wall once.
-        <div className="wall" aria-label="Selected photographs">
-          {photos.map((photo) => (
-            <img
-              key={photo.photoId}
-              src={photo.thumb}
-              alt=""
-              loading="lazy"
-              decoding="async"
-            />
-          ))}
+        <div className="mosaic-wrap">
+          <div className="mosaic wall" aria-label="Selected photographs">
+            {photos.map((photo, index) => (
+              <img
+                key={photo.photoId}
+                className={spans[index]}
+                // Big cells take `large`: a 400px thumb at twice the size reads soft.
+                src={spans[index] ? photo.large : photo.thumb}
+                alt=""
+                loading={index < 6 ? 'eager' : 'lazy'}
+                decoding="async"
+              />
+            ))}
+          </div>
         </div>
       )}
 
@@ -82,10 +81,51 @@ export function Home({ onSignIn }: { onSignIn: () => void }) {
       )}
 
       <footer className="home-foot">
-        <button type="button" className="edge-rename" onClick={onSignIn}>
-          Sign in
-        </button>
+        <span className="stamp">A. Photography</span>
+        <span className="home-foot-actions">
+          <ThemeToggle />
+          <button type="button" className="btn btn-ink" onClick={onSignIn}>
+            Sign in
+          </button>
+        </span>
       </footer>
     </>
   );
+}
+
+/**
+ * How much wall each frame gets. Deterministic, so a frame keeps its size from
+ * visit to visit and the wall only reshuffles when the favourites change. The
+ * first frame always leads at 2x2; the rest are hashed off their id.
+ *
+ * The last TAIL frames stay 1x1, so dense packing has small pieces left to
+ * drop into whatever holes the big ones made. Then the area is topped up to a
+ * multiple of 12 cells by widening frames just ahead
+ * of the tail, so the wall closes square at 2, 4 and 6 columns.
+ *
+ * ponytail: sizes ignore orientation, because the payload carries none. A
+ * portrait hashed "wide" is cropped hard. Add width/height to /api/favorites if
+ * that ever matters more than the variety.
+ */
+function wallSpans(ids: string[]): Array<string | undefined> {
+  const area = { 'span-big': 4, 'span-wide': 2, 'span-tall': 2 } as const;
+  const TAIL = 4;
+  const sized = ids.length - TAIL;
+  const spans = ids.map((id, index): keyof typeof area | undefined => {
+    if (index === 0) return 'span-big';
+    if (index >= sized) return undefined;
+    let h = 0;
+    for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const r = h % 10;
+    return r === 0 ? 'span-big' : r === 1 ? 'span-wide' : r === 2 ? 'span-tall' : undefined;
+  });
+  const total = spans.reduce((n, s) => n + (s ? area[s] : 1), 0);
+  let short = (12 - (total % 12)) % 12;
+  for (let i = sized - 1; i > 0 && short > 0; i--) {
+    if (!spans[i]) {
+      spans[i] = 'span-wide';
+      short -= 1;
+    }
+  }
+  return spans;
 }

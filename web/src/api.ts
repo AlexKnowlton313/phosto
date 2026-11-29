@@ -347,7 +347,9 @@ export type AdminApi = ReturnType<typeof adminApi>;
  * open overnight needs a reload before the pictures come back.
  */
 export const loadFavorites = () =>
-  request<{ photos: Array<{ photoId: string; thumb: string }> }>('/api/favorites');
+  request<{ photos: Array<{ photoId: string; thumb: string; large: string }> }>(
+    '/api/favorites',
+  );
 
 /**
  * Share links this browser has opened, so the homepage can offer them again.

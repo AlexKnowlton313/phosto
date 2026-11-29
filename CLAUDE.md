@@ -107,11 +107,12 @@ grant would close a CloudFormation cycle.
 
 The homepage is minted the same way, and is the third caller of `signObjectUrl`:
 `GET /api/favorites` is unauthenticated, filters `listLibrary` on `favoritedAt`,
-and returns **one signed thumb URL per frame and nothing else** — no basename, no
-EXIF, no `large`, no download route. It does not go through `presentPhoto`
-deliberately: the frames are not clickable, so signing `large` would be half the
-RSA work spent on a URL nobody can reach. Same 12h `SHARE_TTL`, same capability
-model, same caveat below about a URL outliving the record.
+and returns **a signed `thumb` and `large` URL per frame and nothing else** — no
+basename, no EXIF, no download route. `large` is there because the wall prints
+some frames at twice the size, and a 400px thumb upscaled to fill one reads
+soft. It does not go through `presentPhoto` deliberately: that would bring the
+basename and EXIF with it. Same 12h `SHARE_TTL`, same capability model, same
+caveat below about a URL outliving the record.
 
 The cover is a third route to the same bytes: `/s/<token>/og.webp` streams it at
 2400px with **no cookie at all** and is edge-cached for `PREVIEW_TTL`, so
@@ -236,11 +237,13 @@ filtered on it — no folder, no membership, no `photoCount` to keep honest. A
 favourited frame would read as filed to the *In no roll* filter, the roll would
 be renameable, shareable and deletable (deleting it silently clears every
 heart), and each toggle would cost a transaction instead of one `UpdateItem`.
-The flag also rides along in every admin photo payload, which is what makes the
-♥ badge on a frame in any other roll cost no extra request.
+The flag also rides along in every admin photo payload and in a share's, which
+is what makes the heart badge, and the 2x2 cell a favourite gets on a sheet,
+cost no extra request. Sending it to a share viewer gives nothing away: the
+favourites are the public homepage.
 
 ponytail: the public list is a filtered read of the whole `LIB` partition,
-uncached, on an unauthenticated route — one signature per favourite per visit.
+uncached, on an unauthenticated route — two signatures per favourite per visit.
 Put a short CloudFront cache on `/api/favorites` if crawlers ever make that hurt.
 
 A trashed photo keeps `gsi1pk = LIB`: `listLibrary` and `listTrash` are the same

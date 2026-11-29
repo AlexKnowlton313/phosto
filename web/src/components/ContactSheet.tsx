@@ -19,6 +19,7 @@ const STUCK_AFTER_MS = 2 * 60_000;
 function Frame({
   photo,
   index,
+  big,
   selected,
   selecting,
   onOpen,
@@ -26,6 +27,7 @@ function Frame({
 }: {
   photo: PhotoView;
   index: number;
+  big: boolean;
   selected: boolean;
   selecting: boolean;
   onOpen: () => void;
@@ -40,7 +42,7 @@ function Frame({
     // Cells stay a uniform 3:2 regardless of the frame's own aspect, which is how
     // a real contact sheet reads — every exposure the same rectangle. Portraits
     // are centre-cropped here and shown whole in the lightbox.
-    <div className="cell">
+    <div className={big ? 'cell span-big' : 'cell'}>
       <button
         type="button"
         className={`frame${selected ? ' frame-selected' : ''}`}
@@ -54,9 +56,9 @@ function Frame({
       >
         {photo.ready ? (
           <img
-            src={photo.urls.thumb}
+            src={big ? photo.urls.large : photo.urls.thumb}
             alt=""
-            loading="lazy"
+            loading={index < 12 ? 'eager' : 'lazy'}
             decoding="async"
             className={loaded ? 'loaded' : ''}
             onLoad={() => setLoaded(true)}
@@ -73,12 +75,15 @@ function Frame({
 
         {/* Top corner, opposite the number and the checkmark, and always
             visible — the whole point is to spot a favourite at a glance in a
-            roll. A glyph rather than a gold border: amber is negatives and
-            safelight is destructive, and a third colour meaning would cost both
-            of those their one job. */}
+            roll. A yellow tab, because yellow is the "chosen" fill. */}
         {photo.favoritedAt && (
           <span className="frame-fav" role="img" aria-label="Favorite">
-            ♥
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M8 14.5 1.6 8.3A3.9 3.9 0 0 1 8 3.4a3.9 3.9 0 0 1 6.4 4.9Z"
+              />
+            </svg>
           </span>
         )}
       </button>
@@ -99,6 +104,11 @@ function Frame({
 }
 
 export function ContactSheet({ photos, selected, onOpen, onToggle }: Props) {
+  // A favourite takes a 2x2 cell and the large derivative to fill it, so the
+  // frames the owner picked are the ones that jump out of a roll. Only when
+  // the sheet is mixed: on the Favourites sheet every frame would be big, and
+  // a sheet of all-big cells is just a sheet with fewer columns.
+  const mixed = photos.some((p) => !p.favoritedAt);
   return (
     <>
       {/* Here rather than in either toolbar: a live region has to be in the DOM
@@ -107,12 +117,14 @@ export function ContactSheet({ photos, selected, onOpen, onToggle }: Props) {
         {selected.size > 0 ? `${selected.size} selected` : ''}
       </p>
 
-      <div className="sheet">
+      <div className="mosaic-wrap">
+      <div className="mosaic sheet">
         {photos.map((photo, index) => (
           <Frame
             key={photo.photoId}
             photo={photo}
             index={index}
+            big={mixed && Boolean(photo.favoritedAt) && photo.ready}
             selected={selected.has(photo.photoId)}
             selecting={selected.size > 0}
             onOpen={() => onOpen(index)}
@@ -125,20 +137,22 @@ export function ContactSheet({ photos, selected, onOpen, onToggle }: Props) {
           />
         ))}
       </div>
+      </div>
     </>
   );
 }
 
 /**
  * Placeholder sheet while the photos are in flight. Cells surface one after the
- * other the way prints come up in a tray, and they carry frame numbers, so the
+ * other, and they carry frame numbers, so the
  * wait reads as a contact sheet developing rather than a generic shimmer. The
  * count is a guess — twelve fills a laptop viewport without pushing a long scroll
  * onto a phone, and the real sheet replaces it whole.
  */
 export function SkeletonSheet() {
   return (
-    <div className="sheet" aria-busy="true" aria-label="Developing frames">
+    <div className="mosaic-wrap">
+    <div className="mosaic sheet" aria-busy="true" aria-label="Developing frames">
       {Array.from({ length: 12 }, (_, index) => (
         <div
           key={index}
@@ -148,6 +162,7 @@ export function SkeletonSheet() {
           <span className="frame-no">{String(index + 1).padStart(2, '0')}</span>
         </div>
       ))}
+    </div>
     </div>
   );
 }
@@ -179,7 +194,7 @@ export function EmptySheet({
       <div className="empty">
         <h2>The trash is empty</h2>
         <p className="note">
-          Frames deleted from All photos wait here with their originals and RAWs
+          Frames deleted from Photos wait here with their originals and RAWs
           intact, until you restore them or destroy them for good.
         </p>
       </div>
@@ -203,18 +218,18 @@ export function EmptySheet({
           <h2>No frames match</h2>
           <p className="note">
             {unfiledOnly
-              ? 'Every frame in the library is in at least one roll.'
+              ? 'Every frame in the library is in at least one album.'
               : 'Nothing on this sheet fits the filters.'}
           </p>
         </>
       ) : (
         <>
-          <h2>{isLibrary ? 'No photos yet' : 'Empty roll'}</h2>
+          <h2>{isLibrary ? 'No photos yet' : 'Empty album'}</h2>
           <p className="note">
             {isLibrary
-              ? 'Add photos from the roll index. JPEGs and RAFs with matching ' +
+              ? 'Add photos from Albums. JPEGs and RAFs with matching ' +
                 'filenames become one frame.'
-              : 'Nothing here yet. Select frames in All photos and add them to this roll.'}
+              : 'Nothing here yet. Select frames in Photos and add them to this album.'}
           </p>
         </>
       )}

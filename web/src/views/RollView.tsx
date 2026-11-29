@@ -22,6 +22,7 @@ import { SelectionBar } from '../components/SelectionBar';
 import { SharePanel } from '../components/SharePanel';
 import { useSelection } from '../components/selection';
 import { SheetFilters } from '../components/SheetFilters';
+import { AdminNav } from '../components/AdminNav';
 
 /**
  * The pending-frame poll, bounded.
@@ -85,6 +86,7 @@ interface Props {
   folders?: FolderView[];
   onFolderUpdated: (folder: FolderView) => void;
   reloadFolders: () => Promise<void>;
+  onSignOut: () => void;
 }
 
 /**
@@ -104,6 +106,7 @@ export function RollView({
   folders,
   onFolderUpdated,
   reloadFolders,
+  onSignOut,
 }: Props) {
   // No pseudo-roll has a folder record, so none can be renamed, given a note,
   // reordered, shared or deleted. One name for "this is a real roll" rather
@@ -119,6 +122,8 @@ export function RollView({
   // What the bin is costing, straight off the trash payload. Trash only.
   const [trashBytes, setTrashBytes] = useState<number>();
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [showFilters, setShowFilters] = useState(false);
+  const filtering = showFilters || filtersActive(filters);
   const [openIndex, setOpenIndex] = useState<number>();
   const [sharing, setSharing] = useState(false);
   // Owned here rather than in the selection bar so this toolbar can grey out
@@ -208,7 +213,7 @@ export function RollView({
     // Whitespace-only cancels rather than clearing the name — the dialog resolves
     // a blank as null. The API refuses it too, so this only saves the round trip.
     const name = await prompt({
-      title: 'Rename this roll',
+      title: 'Rename this album',
       value: folder.name,
       confirmLabel: 'Rename',
     });
@@ -223,7 +228,7 @@ export function RollView({
    */
   const editNote = async () => {
     const note = await prompt({
-      title: 'A line about this roll',
+      title: 'A line about this album',
       body: 'Shown on the share link and in its preview. Leave blank to remove it.',
       value: folder.note ?? '',
       multiline: true,
@@ -242,9 +247,9 @@ export function RollView({
     if (!photos) return;
 
     const ok = await confirm({
-      title: `Delete the roll “${folder.name}” and its share links?`,
-      body: `The ${photos.length} frame(s) in it stay in All photos.`,
-      confirmLabel: 'Delete roll',
+      title: `Delete the album “${folder.name}” and its share links?`,
+      body: `The ${photos.length} frame(s) in it stay in Photos.`,
+      confirmLabel: 'Delete album',
       danger: true,
     });
     if (!ok) return;
@@ -273,14 +278,14 @@ export function RollView({
   };
 
   /**
-   * Throws one frame away. Not safelight red and it does not say permanently,
+   * Throws one frame away. Not danger red and it does not say permanently,
    * because it is not: the frame goes to the trash with its bytes intact and
    * comes back from there. Emptying the trash is the irreversible half.
    */
   const removePhoto = async (photo: PhotoView) => {
     const ok = await confirm({
       title: `Move ${photo.basename} to the trash?`,
-      body: 'It leaves every roll it is in. Restore it from Trash to put it back.',
+      body: 'It leaves every album it is in. Restore it from Trash to put it back.',
       confirmLabel: 'Move to trash',
     });
     if (!ok) return;
@@ -352,32 +357,17 @@ export function RollView({
 
   return (
     <>
-      {/* The library is not a folder: nothing to rename. Reads off the filtered
-          sheet, so the data line describes what is actually printed. */}
-      <EdgeHeader
-        name={folder.name}
-        photos={visible ?? []}
-        note={folder.note}
-        onRename={isRoll ? renameRoll : undefined}
-        onEditNote={isRoll ? editNote : undefined}
-      />
-
-      <div className="toolbar">
-        <button
-          type="button"
-          className="btn"
-          disabled={batching}
-          onClick={() => (location.hash = '')}
-        >
-          ← All rolls
-        </button>
-
+      <AdminNav
+        section={isLibrary ? 'photos' : isFavorites ? 'favorites' : isTrash ? 'trash' : 'albums'}
+        onSignOut={onSignOut}
+        disabled={batching}
+      >
         {/* Here and not in SelectionBar: the bar only exists once something is
             selected, so it cannot be the way *in* to a selection. */}
         {visible && visible.length > 0 && (
           <button
             type="button"
-            className="btn"
+            className="nav-link nav-sub"
             disabled={batching}
             onClick={() =>
               allSelected
@@ -389,15 +379,30 @@ export function RollView({
           </button>
         )}
 
+        {/* Photos only, and folded away until asked for: the row wraps to three
+            lines on a phone. It stays open while any filter is set, so a
+            narrowed sheet never hides why it is narrowed. */}
+        {isLibrary && photos && photos.length > 0 && (
+          <button
+            type="button"
+            className="nav-link nav-sub"
+            aria-expanded={filtering}
+            disabled={filtersActive(filters)}
+            onClick={() => setShowFilters((s) => !s)}
+          >
+            Filter
+          </button>
+        )}
+
         <div className="spacer" />
 
-        {/* A roll is a sequence; All photos is an inbox and has no record to
+        {/* An album is a sequence; Photos is an inbox and has no record to
             hold the field. Label says the order it is in, not the one it would
             switch to. */}
         {isRoll && (
           <button
             type="button"
-            className="btn btn-order"
+            className="nav-link nav-sub btn-order"
             data-order={folder.sortOrder ?? 'newest'}
             disabled={batching}
             onClick={flipOrder}
@@ -414,30 +419,41 @@ export function RollView({
         {isRoll && (
           <button
             type="button"
-            className="btn"
+            className="nav-link nav-sub"
+            aria-expanded={sharing}
             disabled={batching}
             onClick={() => setSharing((s) => !s)}
           >
-            {sharing ? 'Cancel' : 'Share roll'}
+            {sharing ? 'Cancel' : 'Share album'}
           </button>
         )}
 
-        {/* Safelight red because it destroys the roll — but not a photograph. */}
+        {/* Danger red because it destroys the album — but not a photograph. */}
         {isRoll && photos && (
           <button
             type="button"
-            className="btn btn-danger"
+            className="nav-link nav-sub nav-danger"
             disabled={batching}
             onClick={deleteRoll}
           >
-            Delete roll
+            Delete album
           </button>
         )}
-      </div>
+      </AdminNav>
+
+      {/* The library is not a folder: nothing to rename. Reads off the filtered
+          sheet, so the data line describes what is actually printed. */}
+      <EdgeHeader
+        name={folder.name}
+        photos={visible ?? []}
+        note={folder.note}
+        onRename={isRoll ? renameRoll : undefined}
+        onEditNote={isRoll ? editNote : undefined}
+      />
 
       {/* All photos only: a roll is already the narrowing, and "in no roll"
           cannot mean anything inside one. */}
-      {isLibrary && photos && photos.length > 0 && (
+      {isLibrary && photos && photos.length > 0 && filtering && (
         <SheetFilters
           photos={photos}
           value={filters}
@@ -453,7 +469,7 @@ export function RollView({
       {isTrash && photos && photos.length > 0 && (
         <p className="note" style={{ padding: '16px 24px' }}>
           {photos.length} {photos.length === 1 ? 'frame' : 'frames'} in the trash
-          {trashBytes !== undefined && ` · ${humanBytes(trashBytes)} still stored`}.
+          {trashBytes !== undefined && `, ${humanBytes(trashBytes)} still stored`}.
           Select frames to restore them, or to destroy them for good.
         </p>
       )}
@@ -470,7 +486,7 @@ export function RollView({
       {stalled && (
         <p className="note" style={{ padding: '16px 24px' }}>
           {pending} {pending === 1 ? 'frame is' : 'frames are'} still undeveloped.
-          Stopped checking — open one to develop it again.{' '}
+          Stopped checking. Open one to develop it again.{' '}
           <button type="button" className="btn" onClick={checkAgain}>
             Check again
           </button>

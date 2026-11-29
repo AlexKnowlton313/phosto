@@ -81,7 +81,7 @@ export function Lightbox({
   //
   // Closing hands focus back to whatever showModal() captured as the opener —
   // ring and all, since a restored focus matches :focus-visible — which left the
-  // amber outline painted on a cell the user had only clicked. So the opener is
+  // focus outline painted on a cell the user had only clicked. So the opener is
   // blurred *before* showModal(), and only a keyboard opener is handed focus
   // back on the way out. Blurring on close instead does not work: the UA's own
   // restoration runs after it.
@@ -271,7 +271,9 @@ export function Lightbox({
             onClick={() => onNavigate(index - 1)}
             aria-label="Previous frame"
           >
-            ‹
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M13 3 6 10l7 7" fill="none" stroke="currentColor" strokeWidth="3" />
+            </svg>
           </button>
         )}
         {index < photos.length - 1 && (
@@ -281,15 +283,18 @@ export function Lightbox({
             onClick={() => onNavigate(index + 1)}
             aria-label="Next frame"
           >
-            ›
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="m7 3 7 7-7 7" fill="none" stroke="currentColor" strokeWidth="3" />
+            </svg>
           </button>
         )}
       </div>
 
       <div className="lightbox-bar">
         <div>
-          <div style={{ fontFamily: 'var(--mono)', fontSize: 13 }}>
-            {String(index + 1).padStart(2, '0')} · {photo.basename}
+          <div className="lightbox-title">
+            <strong>{String(index + 1).padStart(2, '0')}</strong>
+            <span>{photo.basename}</span>
           </div>
           {exif.length > 0 && (
             <div className="exif">
@@ -298,11 +303,11 @@ export function Lightbox({
               ))}
             </div>
           )}
-          {/* Plain --muted, not amber: amber is negatives and nothing else, and
-              being unfiled is a fact about the frame, not a warning. */}
+          {/* Plain muted text: being unfiled is a fact about the frame, not a
+              warning. */}
           {rolls && (
             <div className="exif">
-              <span>{rolls.length > 0 ? `In ${rolls.join(' · ')}` : 'In no roll'}</span>
+              <span>{rolls.length > 0 ? `In ${rolls.join(', ')}` : 'In no album'}</span>
             </div>
           )}
         </div>
@@ -341,7 +346,7 @@ export function Lightbox({
             aria-pressed={Boolean(photo.favoritedAt)}
             onClick={() => onToggleFavorite(photo)}
           >
-            {photo.favoritedAt ? '♥ Favorite' : '♡ Favorite'}
+            {photo.favoritedAt ? 'Favorite' : 'Add to favorites'}
           </button>
         )}
         {/* A photo with no derivative has no thumb.webp to use as a cover. */}

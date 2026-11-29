@@ -89,7 +89,7 @@ export function SharePanel({ api, folderId, open, onClose }: Props) {
     const ok = await confirm({
       title: `Revoke ${link.label ? `“${link.label}”` : 'this link'}?`,
       body:
-        'It stops working immediately, but a viewer with the roll already open ' +
+        'It stops working immediately, but a viewer with the album already open ' +
         'keeps the signed image URLs it handed them until those expire, up to ' +
         '12 hours.',
       confirmLabel: 'Revoke',

@@ -38,7 +38,7 @@ export const modalOpen = () => Boolean(document.querySelector('dialog.modal[open
 /**
  * The three questions this app asks — confirm, prompt, pick a roll — in one
  * `<dialog>` instead of the browser's own, which cannot be styled and renders a
- * chrome-coloured box in the middle of a darkroom.
+ * chrome-coloured box in the middle of the page.
  *
  * Native `showModal()` rather than a hand-rolled overlay: the focus trap, the
  * inertness of everything behind it, Esc, and the top layer (which is what puts

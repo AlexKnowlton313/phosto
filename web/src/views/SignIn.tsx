@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { CognitoUser } from 'amazon-cognito-identity-js';
 import type { AppConfig } from '../api';
 import { completeNewPassword, NewPasswordRequired, signIn } from '../auth';
+import { ThemeToggle } from '../components/ThemeToggle';
 
 export function SignIn({
   config,
@@ -42,9 +43,19 @@ export function SignIn({
   };
 
   return (
-    <form className="shell stack" onSubmit={submit}>
+    <main className="signin">
+      <div className="signin-mark">
+        <span className="stamp" aria-hidden="true">
+          A.
+        </span>
+        <div className="signin-mark-foot">
+          <p>Alex Knowlton Photography</p>
+          <ThemeToggle />
+        </div>
+      </div>
+    <form className="signin-form" onSubmit={submit}>
       <div>
-        <h1>Photos</h1>
+        <h1>Sign in</h1>
         <p className="note">
           {challenge
             ? 'Choose a password to finish setting up this account.'
@@ -52,6 +63,7 @@ export function SignIn({
         </p>
       </div>
 
+      <div className="signin-fields">
       {challenge ? (
         <div className="field">
           <label htmlFor="new-password">New password</label>
@@ -92,12 +104,14 @@ export function SignIn({
           </div>
         </>
       )}
+      </div>
 
       {error && <p className="error">{error}</p>}
 
-      <button className="btn" type="submit" disabled={busy}>
+      <button className="btn btn-ink" type="submit" disabled={busy}>
         {busy ? 'Working…' : challenge ? 'Set password and sign in' : 'Sign in'}
       </button>
     </form>
+    </main>
   );
 }

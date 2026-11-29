@@ -1,22 +1,22 @@
 import { useRef, useState } from 'react';
 import {
-  FAVORITES_ID,
   LIBRARY_ID,
   NEW_ROLL,
-  TRASH_ID,
   uploadFile,
   type AdminApi,
-  type AppConfig,
   type FolderView,
 } from '../api';
-import { signOut } from '../auth';
 import { useDialog } from '../components/Dialog';
+import { AdminNav } from '../components/AdminNav';
 
 /** Enough to saturate a connection without starving the UI thread. */
 const UPLOAD_CONCURRENCY = 4;
 
 /** `createUploads`' own cap. The client slices to it rather than hit the 400. */
 const BATCH = 200;
+
+/** Frames at which a roll's tile doubles on the index. */
+const BIG_ROLL = 100;
 
 /** Filename without its extension — what pairs XT300024.JPG with .RAF. */
 const stemOf = (filename: string) => filename.replace(/\.[^.]+$/, '');
@@ -51,7 +51,7 @@ interface UploadState {
 
 interface Props {
   api: AdminApi;
-  config: AppConfig;
+  onSignOut: () => void;
   folders?: FolderView[];
   onFolderCreated: (folder: FolderView) => void;
   /** Whatever went wrong loading the folder list — this view has the screen. */
@@ -63,14 +63,14 @@ interface Props {
  * photos* is here rather than inside a roll because a frame arrives belonging to
  * nobody, so there is never a "which roll did this go to".
  */
-export function RollIndex({ api, config, folders, onFolderCreated, loadError }: Props) {
+export function RollIndex({ api, onSignOut, folders, onFolderCreated, loadError }: Props) {
   const [upload, setUpload] = useState<UploadState>();
   const [error, setError] = useState<string>();
   const fileInput = useRef<HTMLInputElement>(null);
   const { confirm, choose, prompt, dialog } = useDialog();
 
   const newFolder = async () => {
-    const name = await prompt({ title: 'Name this roll', confirmLabel: 'Create' });
+    const name = await prompt({ title: 'Name this album', confirmLabel: 'Create' });
     if (!name) return;
     onFolderCreated(await api.createFolder(name));
   };
@@ -115,10 +115,10 @@ export function RollIndex({ api, config, folders, onFolderCreated, loadError }: 
    */
   const fileFrames = async (photoIds: string[]): Promise<boolean> => {
     const choice = await choose({
-      title: `${photoIds.length} frame(s) uploaded. Add them to a roll?`,
+      title: `${photoIds.length} frame(s) uploaded. Add them to an album?`,
       body: 'They are in the library either way — Cancel leaves them unfiled.',
       options: [
-        { id: NEW_ROLL, name: 'New roll…' },
+        { id: NEW_ROLL, name: 'New album…' },
         ...(folders ?? []).map((f) => ({
           id: f.folderId,
           name: f.name,
@@ -130,7 +130,7 @@ export function RollIndex({ api, config, folders, onFolderCreated, loadError }: 
 
     let target = folders?.find((f) => f.folderId === choice);
     if (choice === NEW_ROLL) {
-      const name = await prompt({ title: 'Name this roll', confirmLabel: 'Create' });
+      const name = await prompt({ title: 'Name this album', confirmLabel: 'Create' });
       if (!name) return false;
       target = await api.createFolder(name);
     }
@@ -233,46 +233,12 @@ export function RollIndex({ api, config, folders, onFolderCreated, loadError }: 
 
   return (
     <>
-      <header className="edge">
-        <h1 className="edge-name">Rolls</h1>
-        <div className="edge-data">
-          <span>{folders?.length ?? 0} folders</span>
-        </div>
-      </header>
-
-      {/* Places on the left, verbs on the right, with the spacer between them.
-          All photos, Favourites and Trash are ways of looking at the library,
-          not rolls — as tiles they sat in a grid of things that all have a
-          cover, which is the one thing none of them can ever have. Here they
-          also stop pretending to a frame count they deliberately don't read. */}
-      <div className="toolbar">
+      <AdminNav section="albums" onSignOut={onSignOut}>
+        {/* The only upload in the app. Frames go to the library, not to an
+            album — nothing here has to answer "which one". */}
         <button
           type="button"
-          className="btn"
-          onClick={() => (location.hash = LIBRARY_ID)}
-        >
-          All photos
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => (location.hash = FAVORITES_ID)}
-        >
-          Favorites ♥
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => (location.hash = TRASH_ID)}
-        >
-          Trash
-        </button>
-        <div className="spacer" />
-        {/* The only upload in the app. Frames go to the library, not to a
-            roll — nothing here has to answer "which one". */}
-        <button
-          type="button"
-          className="btn"
+          className="nav-link nav-sub"
           disabled={Boolean(upload)}
           onClick={() => fileInput.current?.click()}
         >
@@ -286,26 +252,24 @@ export function RollIndex({ api, config, folders, onFolderCreated, loadError }: 
           hidden
           onChange={(e) => handleFiles(e.target.files)}
         />
-        <button
-          type="button"
-          className="btn"
-          onClick={async () => {
-            // Clear the CloudFront cookies too, or images stay reachable for the
-            // rest of the session TTL after signing out. A failure here must not
-            // block the local sign-out.
-            await api.endSession().catch(() => {});
-            signOut(config);
-            location.reload();
-          }}
-        >
-          Sign out
-        </button>
-      </div>
+      </AdminNav>
+
+      <header className="edge">
+        <h1 className="edge-name">Albums</h1>
+        <div className="edge-data">
+          <span>
+            {folders?.length ?? 0} {folders?.length === 1 ? 'album' : 'albums'}
+          </span>
+        </div>
+      </header>
 
       {upload && (
         <>
           <div className="progress">
-            <div className="progress-bar" style={{ width: `${upload.fraction * 100}%` }} />
+            <div
+              className="progress-bar"
+              style={{ transform: `scaleX(${upload.fraction})` }}
+            />
           </div>
           <p className="note" style={{ padding: '8px 24px' }}>
             Uploading {upload.done} of {upload.total}…
@@ -317,30 +281,51 @@ export function RollIndex({ api, config, folders, onFolderCreated, loadError }: 
 
       {/* Rolls and nothing else — every tile here is a folder record, and
           every one of them can carry a cover. */}
-      <div className="rolls">
+      <div className="mosaic-wrap">
+      <div className="mosaic rolls">
         {/* First rather than last: it is the only way to make a roll, and a
             fixed corner is one the hand learns. A trailing tile would walk
             further down the page with every roll added. */}
         <button
           type="button"
-          className="roll roll-new"
+          className="roll roll-new span-tall"
           disabled={Boolean(upload)}
           onClick={newFolder}
         >
-          <span className="roll-name">+ New roll</span>
+          <span className="roll-text">
+            <span className="roll-plus" aria-hidden="true">
+              +
+            </span>
+            <span className="roll-name">New album</span>
+          </span>
         </button>
 
-        {folders?.map((folder) => (
+        {folders?.map((folder) => {
+          // A roll is as big as it is long: a shoot of a hundred frames or
+          // more takes a 2x2 tile and the large derivative to fill it. The
+          // admin cookie covers all of f/*, so the bigger file costs no
+          // signature.
+          const big = folder.photoCount >= BIG_ROLL;
+          return (
           <button
             type="button"
             key={folder.folderId}
-            className={folder.coverPhotoId ? 'roll roll-cover' : 'roll'}
+            className={[
+              'roll',
+              folder.coverPhotoId && 'roll-cover',
+              big && 'span-big',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             onClick={() => (location.hash = folder.folderId)}
           >
             {folder.coverPhotoId && (
               // alt="" so a deleted cover collapses to the plain tile rather
               // than a broken-image icon. No JS fallback needed.
-              <img src={`/f/${folder.coverPhotoId}/thumb.webp`} alt="" />
+              <img
+                src={`/f/${folder.coverPhotoId}/${big ? 'large' : 'thumb'}.webp`}
+                alt=""
+              />
             )}
             <div className="roll-text">
               <div className="roll-name">{folder.name}</div>
@@ -349,7 +334,9 @@ export function RollIndex({ api, config, folders, onFolderCreated, loadError }: 
               </div>
             </div>
           </button>
-        ))}
+          );
+        })}
+      </div>
       </div>
 
       {dialog}

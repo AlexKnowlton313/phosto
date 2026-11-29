@@ -129,9 +129,9 @@ export function SelectionBar({
 
     const choice = await choose({
       title: `Add ${selected.size} frame(s) to…`,
-      body: 'The frames stay where they are — a frame can be in several rolls.',
+      body: 'The frames stay where they are — a frame can be in several albums.',
       options: [
-        { id: NEW_ROLL, name: 'New roll…' },
+        { id: NEW_ROLL, name: 'New album…' },
         ...others.map((f) => ({
           id: f.folderId,
           name: f.name,
@@ -148,7 +148,7 @@ export function SelectionBar({
 
     let target = others.find((f) => f.folderId === choice);
     if (choice === NEW_ROLL) {
-      const name = await prompt({ title: 'Name this roll', confirmLabel: 'Create' });
+      const name = await prompt({ title: 'Name this album', confirmLabel: 'Create' });
       if (!name) return;
       // reloadFolders below is what puts it in the shell's list; nothing
       // navigates, because the selection is still on the sheet behind this.
@@ -228,7 +228,7 @@ export function SelectionBar({
   /**
    * Throws the selection away. Reversible — the frames keep every byte and sit
    * in the trash until they are restored or destroyed — so this does not wear
-   * safelight red, and the confirm is about the rolls they leave rather
+   * the danger red, and the confirm is about the rolls they leave rather
    * than about losing a negative.
    */
   const trashSelected = async () => {
@@ -236,7 +236,7 @@ export function SelectionBar({
     const ok = await confirm({
       title: `Move ${ids.length} photograph(s) to the trash?`,
       body:
-        'They leave every roll they are in and keep their originals and RAWs. ' +
+        'They leave every album they are in and keep their originals and RAWs. ' +
         'Restore them from Trash, or destroy them there for good.',
       confirmLabel: 'Move to trash',
     });
@@ -333,7 +333,7 @@ export function SelectionBar({
       {/* Adds, never moves — a frame can be in several rolls. Always offered:
           the picker can make the roll, so there is no "no destination" case. */}
       <button type="button" className="btn" disabled={batching} onClick={addToRoll}>
-        Add to roll…
+        Add to album…
       </button>
       {/* Exactly one of these two, never both. Inside a roll the answer to "get
           rid of this" is almost always "take it out of this roll", and the twin
@@ -368,7 +368,7 @@ export function SelectionBar({
           disabled={batching}
           onClick={removeFromRoll}
         >
-          Remove from roll
+          Remove from album
         </button>
       )}
       <div className="spacer" />

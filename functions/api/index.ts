@@ -172,10 +172,9 @@ const asAdmin = (photos: Photo[]) =>
   Promise.all(
     photos.sort(byTakenAtDesc).map(async (p) => ({
       ...(await presentPhoto(p, { allowDownload: true, allowRaw: true, sign: false })),
-      // Added here rather than inside `presentPhoto` because it is owner-only:
-      // which frames are picked out is curation, and a share viewer looking at
-      // one roll has no use for it. The public homepage reads the flag on the
-      // server and sends thumbs, never the field.
+      // Added per caller rather than inside `presentPhoto`: the owner and a
+      // share viewer get it (the sheet prints a favourite at 2x2), the trash
+      // does not. The public homepage reads the flag on the server instead.
       favoritedAt: p.favoritedAt,
     })),
   );
@@ -183,16 +182,16 @@ const asAdmin = (photos: Photo[]) =>
 /**
  * The public homepage: every favourite, as a signed thumbnail and nothing else.
  *
- * No `presentPhoto` on purpose. The frames are not clickable, so there is no
- * `large` to sign (halving the RSA work), and no basename, EXIF, RAW flag or
- * download route to leak — the payload is exactly the pictures. Each URL is a
- * capability for one object, good for SHARE_TTL, which is the same grant a
- * share viewer gets.
+ * No `presentPhoto` on purpose: no basename, EXIF, RAW flag or download route
+ * to leak — the payload is exactly the pictures. `thumb` and `large` both,
+ * because the wall prints some frames at twice the size and a 400px thumb
+ * upscaled to fill one reads soft. Each URL is a capability for one object,
+ * good for SHARE_TTL, which is the same grant a share viewer gets.
  *
  * `listLibrary` filters the trash, so a favourite thrown away stops appearing
  * here without anything clearing the flag: restoring it puts it back.
  *
- * ponytail: the whole LIB partition read per request, and one signature per
+ * ponytail: the whole LIB partition read per request, and two signatures per
  * favourite. Uncached and unauthenticated — put a short CloudFront cache on this
  * one path if crawlers ever make that hurt.
  */
@@ -206,6 +205,7 @@ async function listFavorites() {
       photos.map(async (photo) => ({
         photoId: photo.photoId,
         thumb: await signObjectUrl(derivedKey(photo.photoId, 'thumb'), SHARE_TTL),
+        large: await signObjectUrl(derivedKey(photo.photoId, 'large'), SHARE_TTL),
       })),
     ),
   });
@@ -722,14 +722,18 @@ async function openShare(token: string) {
     // keeps it so the homepage can drop the link without asking the server.
     expiresAt: share.expiresAt,
     // Shares are JPEG-only, always: RAW never leaves the owner's own view.
+    // `favoritedAt` rides along so the viewer's sheet enlarges the same frames
+    // the owner's does. Which frames are favourites is already public: they
+    // are the homepage.
     photos: await Promise.all(
-      photos.map((p) =>
-        presentPhoto(p, {
+      photos.map(async (p) => ({
+        ...(await presentPhoto(p, {
           allowDownload: share.allowDownload,
           allowRaw: false,
           sign: true,
-        }),
-      ),
+        })),
+        favoritedAt: p.favoritedAt,
+      })),
     ),
   });
 }

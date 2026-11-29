@@ -81,7 +81,7 @@ export function SheetFilters({ photos, value, onChange, memberships, shown }: Pr
           checked={value.unfiled}
           onChange={(event) => set({ unfiled: event.target.checked })}
         />
-        In no roll
+        In no album
       </label>
 
       <div className="spacer" />

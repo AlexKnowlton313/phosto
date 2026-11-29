@@ -1,45 +1,76 @@
-@import '@fontsource/ibm-plex-sans/400.css';
-@import '@fontsource/ibm-plex-sans/500.css';
-@import '@fontsource/ibm-plex-sans-condensed/600.css';
-@import '@fontsource/ibm-plex-mono/400.css';
-@import '@fontsource/ibm-plex-mono/500.css';
+/* Hallmark · shape: Photo Wall (/), app screen (#signin, roll index, roll) · genre: editorial · theme: Brutal (deal 1/3, seed photographer-portfolio-wall-private-14ae·15491de8·2026-11-29·r0) · redesign: full
+ * hero: Name Wall (/), Split Stamp (#signin) · nav: none, a stamp and the footer link · footer: a ruled strip, stamp and sign-in · imagery: the owner's photographs, true colour · signature: the mosaic, where a frame's size is decided by the frame (a hash on the wall, a heart on the sheet, a frame count on the index)
+ * axes: light/grotesk-heavy/chromatic-yellow · posture: committed · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: E, the wall has no hover because nothing on it is clickable; the whimsy is in the sizes and the tilted stamp instead */
+/* Hallmark · note: photographs print in true colour, not the theme's duotone; they are the owner's work and the brief was that they looked dull */
+/* Hallmark · note: mosaic cells draw their shared 3px rule as a zero-blur spread so unfilled holes stay paper; it is a rule, not depth */
+/* Hallmark · note: full bleed past 1440 by request; the mosaics add columns instead of gutters, prose keeps its measure */
+/* Hallmark · note: dark mode by request, light/dark/auto via data-theme and light-dark(); the theme's light stock inverts rather than gaining a second palette */
+/* Hallmark · note: the stamp is rotated 4deg; the brief asked for brutalist with whimsy, and it is the one object off the grid */
+@import '@fontsource/libre-franklin/400.css';
+@import '@fontsource/libre-franklin/700.css';
+@import '@fontsource/libre-franklin/900.css';
+@import url('./tokens.css');
+@import url('./base.css');
 
 /*
- * Direction: a contact sheet under a darkroom safelight.
- *
- * The surround is graphite rather than black — pure black makes photographs look
- * washed out next to it, and every frame here is the actual content. Two accents,
- * each with exactly one job: film-base amber marks anything to do with negatives
- * (RAW), safelight red marks destructive actions. Nothing else is coloured.
+ * Direction: a poster wall. Near-white stock, ink as 3px rules that the cells
+ * share, Libre Franklin at 900 in the heads, zero radius, no shadow. Colour
+ * belongs to the photographs. Two accents, one job each:
+ *   --color-accent  acid yellow, a fill under ink: chosen, hovered, favourited.
+ *   --color-danger  destructive actions only.
  */
 
 :root {
-  --bg: #17181b;
-  --surface: #202226;
-  --surface-high: #282b30;
-  --line: #33363d;
-  --ink: #edeae4;
-  --muted: #9298a2;
-  --faint: #676c75;
-
-  /* The orange of a film base held up to the light. Negatives only. */
-  --amber: #d8a45c;
-  --amber-dim: #6b5330;
-  /* Safelight. Destructive actions only. */
-  --safelight: #c8503c;
-
-  --sans: 'IBM Plex Sans', system-ui, sans-serif;
-  --condensed: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
-  --mono: 'IBM Plex Mono', ui-monospace, monospace;
-
-  --gutter: 2px;
-  --radius: 2px;
+  --color-overlay: color-mix(in oklab, var(--color-paper) 92%, transparent);
+  --app-pad: var(--space-lg);
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+/* Light, dark, or auto (the OS), picked by ThemeToggle, which sets
+   `data-theme` on <html> or removes it for auto. Every colour is a
+   light-dark() pair, so the colour-scheme property alone picks the side and
+   no value is written twice. Dark is the same poster inverted: near-black
+   stock, light ink and light 3px rules. The yellow stays yellow with dark type
+   on it, so "chosen" reads the same in both, and every ink-filled cell (the
+   primary button, the count, the sign-in panel, the selection bar) flips to a
+   light cell for free, because those cells are drawn from the same tokens. */
+:root {
+  color-scheme: light dark;
+  --color-paper: light-dark(oklch(97.5% 0.006 95), oklch(14% 0.006 95));
+  --color-paper-2: light-dark(oklch(94% 0.007 95), oklch(19% 0.007 95));
+  --color-paper-3: light-dark(oklch(89.5% 0.008 95), oklch(25% 0.008 95));
+  --color-ink: light-dark(oklch(10% 0.006 95), oklch(95% 0.006 95));
+  --color-ink-2: light-dark(oklch(16% 0.006 95), oklch(88% 0.006 95));
+  --color-muted: light-dark(oklch(40% 0.008 95), oklch(72% 0.008 95));
+  --color-rule: light-dark(oklch(10% 0.006 95), oklch(95% 0.006 95));
+  --color-rule-inverse: light-dark(oklch(95% 0.006 95), oklch(10% 0.006 95));
+  --color-focus: light-dark(oklch(48% 0.1 110), oklch(82% 0.15 110));
+  --color-danger: light-dark(oklch(52% 0.19 27), oklch(68% 0.19 27));
+  --color-scrim: light-dark(
+    color-mix(in oklab, oklch(10% 0.006 95) 72%, transparent),
+    color-mix(in oklab, oklch(5% 0.006 95) 78%, transparent)
+  );
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* The theme toggle: one square cell, the glyph is the state. */
+.btn-icon {
+  display: inline-grid;
+  place-items: center;
+  min-width: 40px;
+  padding: 0;
+}
+
+.btn-icon svg {
+  width: 24px;
+  height: 24px;
 }
 
 html,
@@ -50,129 +81,224 @@ body {
 /* min-height, not height: a sticky element is clamped to its containing block,
    so a 100vh-tall #root with the sheet overflowing out of it would let the
    selection bar scroll away instead of staying pinned to the foot. */
+/* Full bleed at every width: the photographs are the page, and paper margins
+   past 1440 only shrank them. Wider screens get more columns instead (the
+   mosaic's container queries), and prose keeps its own measure. */
 #root {
   min-height: 100%;
 }
 
 body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--sans);
-  font-size: 15px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
-
-:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 2px;
+  font-size: var(--text-md);
 }
 
 button {
-  font: inherit;
   color: inherit;
   cursor: pointer;
 }
 
-/* ---------------------------------------------------------------- edge strip */
-
-/*
- * The signature element: a folder header set like the edge printing on a roll of
- * 35mm — condensed caps for the name, a mono data line for the frame count and
- * date range, and perforations running along the top. It encodes real information
- * (what this roll is, how many frames, when it was shot), which is the reason it
- * earns the space rather than being decoration.
- */
-.edge {
-  position: relative;
-  padding: 34px 24px 20px;
-  border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, #1b1d21 0%, var(--bg) 100%);
+.spacer {
+  flex: 1;
 }
 
-.edge::before {
-  content: '';
+.note {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.error {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-danger);
+}
+
+.sr-only {
   position: absolute;
-  inset: 0 0 auto 0;
-  height: 14px;
-  /* Sprocket holes. Sized in absolute units so they stay film-accurate rather
-     than stretching with the viewport. */
-  background-image: repeating-linear-gradient(
-    90deg,
-    transparent 0 10px,
-    var(--surface-high) 10px 20px
-  );
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  opacity: 0.55;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------- buttons */
+
+/* State flips in one frame: no transition anywhere on a control. */
+.btn {
+  min-height: 40px;
+  padding: var(--space-xs) var(--space-md);
+  border: var(--rule-bar) solid var(--color-rule);
+  border-radius: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.btn:active:not(:disabled) {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-ink {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.btn-ink:hover:not(:disabled) {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.btn-danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--color-danger);
+  color: var(--color-paper);
+}
+
+.btn-order {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.order-arrow {
+  display: inline-block;
+  line-height: 1;
+}
+
+.btn-order[data-order='oldest'] .order-arrow {
+  transform: rotate(180deg);
+}
+
+/* A favourite is a chosen frame, so on it reads as the yellow fill. */
+.btn-fav[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+/* RAW is the owner's negative: inked, so it never reads as one more option. */
+.btn-negatives {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.btn-negatives:hover:not(:disabled) {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* ------------------------------------------------------------------- stamp */
+
+/* The one object off the grid: "A." in a yellow block, knocked 4deg askew. */
+.stamp {
+  display: inline-grid;
+  place-items: center;
+  padding: var(--space-2xs) var(--space-sm);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border: var(--rule-bar) solid var(--color-rule);
+  font-weight: 900;
+  font-size: var(--text-xl);
+  letter-spacing: var(--tracking-display);
+  line-height: 1;
+  transform: rotate(-4deg);
+}
+
+/* ------------------------------------------------------------------ edge head */
+
+/* Every sheet's head: the name set to fill, a ruled data line under it. */
+.edge {
+  padding: var(--space-2xl) var(--app-pad) var(--space-lg);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
 }
 
 .edge-name {
-  margin: 0;
-  font-family: var(--condensed);
-  font-weight: 600;
-  font-size: clamp(28px, 6vw, 46px);
-  letter-spacing: 0.02em;
+  max-width: none;
+  font-size: var(--text-display);
   text-transform: uppercase;
-  line-height: 1.05;
+  line-height: 1;
 }
 
-/* Inside the h1, so renaming reads as editing the title rather than as another
-   toolbar action. Uncoloured: neither accent is spare for it. */
+/* Inside the h1, so renaming reads as editing the title. Body face, a link. */
 .edge-rename {
-  margin-left: 14px;
+  margin-left: var(--space-md);
   vertical-align: middle;
   border: 0;
-  padding: 0;
+  padding: var(--space-3xs) var(--space-2xs);
   background: none;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: var(--faint);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  color: var(--color-ink);
 }
 
 .edge-rename:hover {
-  color: var(--ink);
+  background: var(--color-accent);
 }
 
+.edge-rename:active {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+/* The data line: each fact its own cell, hairline between them. */
 .edge-data {
-  margin-top: 8px;
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--faint);
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  margin-top: var(--space-lg);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
-.edge-data span::before {
-  content: '· ';
-  color: var(--line);
+.edge-data span {
+  padding: var(--space-xs) var(--space-md) 0 0;
+  margin-right: var(--space-md);
+  border-right: var(--rule-hair) solid var(--color-rule);
 }
 
-/* The one piece of prose in the app, so it is set as prose: body face, not the
-   mono edge-printing, and measure-limited. `pre-wrap` keeps the line breaks the
-   textarea allows without the note being anything but plain text. */
+.edge-data span:first-child {
+  font-weight: 900;
+}
+
+.edge-data span:last-child {
+  border-right: 0;
+}
+
 .edge-note {
-  margin: 12px 0 0;
+  margin: var(--space-md) 0 0;
   max-width: 62ch;
   white-space: pre-wrap;
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--muted);
+  font-size: var(--text-lead);
+  line-height: 1.45;
 }
 
-/* Reuses .edge-rename's look — same kind of quiet edit affordance — but it sits
-   under the note rather than inside the h1. */
 .edge-note-edit {
   display: inline-block;
-  margin: 8px 0 0;
-}
-
-.edge-data span:first-child::before {
-  content: none;
+  margin: var(--space-xs) 0 0;
 }
 
 /* ------------------------------------------------------------------- toolbar */
@@ -180,249 +306,678 @@ button {
 .toolbar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-xs);
   flex-wrap: wrap;
-  padding: 12px 24px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg);
+  padding: var(--space-sm) var(--app-pad);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+  background: var(--color-paper);
+}
+
+/* The admin nav: two rows in one sticky element. Places on the first row in
+   900, set big; what this screen can do on the second, a step down. No boxes:
+   each link is bare type over a stark underline that sweeps in from the left
+   on hover and out to the right on leave, and stays drawn under the page you
+   are on. Only transform moves. */
+.admin-nav {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: var(--z-sticky);
+  background: var(--color-paper);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
 }
 
-/* Sticky to the bottom rather than fixed, so it reserves its own space in flow
-   and can never sit on top of the last row of frames. */
-.toolbar-footer {
-  top: auto;
+.nav-primary,
+.nav-secondary {
+  display: flex;
+  align-items: center;
+  padding-inline: var(--app-pad);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nav-primary {
+  gap: var(--space-xl);
+  min-height: 64px;
+}
+
+.nav-secondary {
+  gap: var(--space-lg);
+  min-height: 44px;
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.nav-link {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font-size: var(--text-lg);
+  font-weight: 900;
+  letter-spacing: var(--tracking-display);
+  white-space: nowrap;
+}
+
+.nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
   bottom: 0;
-  border-bottom: 0;
-  border-top: 1px solid var(--line);
+  height: 5px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform var(--dur-short) var(--ease-out);
 }
 
-.spacer {
-  flex: 1;
+.nav-link:hover:not(:disabled)::after,
+.nav-link[aria-current='page']::after,
+.nav-link[aria-expanded='true']::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+/* Pressed: the bar thickens under the finger. */
+.nav-link:active:not(:disabled)::after {
+  transform: scaleX(1) scaleY(1.8);
+  transform-origin: left bottom;
+}
+
+.nav-link:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+}
+
+.nav-link:disabled {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.nav-sub {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: normal;
+  padding: var(--space-2xs) 0;
+}
+
+.nav-sub::after {
+  height: 3px;
+}
+
+.nav-danger {
+  color: var(--color-danger);
+}
+
+.admin-nav .btn-icon {
+  min-height: 40px;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+}
+
+.admin-nav .btn-icon:hover {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+/* Sticky to the foot rather than fixed, so it reserves its own space in flow
+   and can never sit on the last row of frames. Inked, so it reads as a mode. */
+.toolbar-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky);
+  border-bottom: 0;
+  border-top: var(--rule-bar) solid var(--color-rule);
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.toolbar-footer .note {
+  color: var(--color-paper);
+  font-weight: 700;
+}
+
+.toolbar-footer .btn {
+  border-color: var(--color-paper);
+}
+
+.toolbar-footer .btn:hover:not(:disabled) {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.toolbar-footer .btn-danger {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-paper);
 }
 
 /* ------------------------------------------------------------------- filters */
 
-/* Deliberately not sticky, unlike .toolbar above it. This row wraps to two or
-   three lines on a phone, and pinning that much of the viewport would leave the
-   sheet reading through a slot. */
+/* Not sticky: this row wraps to three lines on a phone. */
 .filters {
   display: flex;
   align-items: center;
-  gap: 10px 14px;
+  gap: var(--space-sm) var(--space-md);
   flex-wrap: wrap;
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  padding: var(--space-sm) var(--app-pad);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+  background: var(--color-paper-2);
 }
 
-/* The base rule sizes inputs for the stacked forms; these sit in a row. */
 .filters input[type='text'],
 .filters input[type='month'],
 .filters select {
   width: auto;
-  padding: 6px 9px;
-  font-size: 13px;
+  min-height: 40px;
+  padding: var(--space-2xs) var(--space-xs);
+  font-size: var(--text-sm);
 }
 
 .filters input[type='text'] {
   min-width: 14ch;
 }
 
-.btn {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  border-radius: var(--radius);
-  padding: 7px 13px;
-  font-size: 13px;
-  transition: border-color 120ms ease, background 120ms ease;
+/* ------------------------------------------------------------------- mosaic */
+
+/*
+ * One grid for the wall, the roll index and the sheet. The ink shows through
+ * the gaps, so neighbouring cells share one 3px rule. Rows are a 3:2 cell of
+ * whatever the column is, read off the wrapper's width (cqi), so a span of 2x2
+ * is the same 3:2 at twice the size and dense packing leaves no ragged rows.
+ */
+.mosaic-wrap {
+  container-type: inline-size;
 }
 
-.btn:hover:not(:disabled) {
-  background: var(--surface-high);
-  border-color: var(--faint);
+.mosaic {
+  --cols: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-auto-rows: calc((100cqi - (var(--cols) - 1) * var(--rule-bar)) / var(--cols) * 2 / 3);
+  grid-auto-flow: dense;
+  gap: var(--rule-bar);
 }
 
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+/* Each cell draws its own rule into the gap with a hard 3px spread: two
+   neighbours' rules land on the same 3px and read as one, and a hole that
+   dense packing could not fill stays paper rather than turning into an ink
+   block. A rule, not elevation: no blur, no offset. */
+.mosaic > * {
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-paper-2);
+  box-shadow: 0 0 0 var(--rule-bar) var(--color-rule-inverse);
 }
 
-.btn-danger:hover:not(:disabled) {
-  border-color: var(--safelight);
-  color: var(--safelight);
+.span-big {
+  grid-column: span 2;
+  grid-row: span 2;
 }
 
-/* Roll order. The only toolbar control that reports a state rather than firing
-   an action, so it carries a mark the others don't: one arrow, in the frame-
-   number mono, rotating when the sheet turns over. No accent colour — amber and
-   safelight each already mean one thing. */
-.btn-order {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.span-wide {
+  grid-column: span 2;
 }
 
-.order-arrow {
-  font-family: var(--mono);
-  font-size: 12px;
+.span-tall {
+  grid-row: span 2;
+}
+
+/* ------------------------------------------------------------------- homepage */
+
+.home-mast {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-lg);
+  padding: var(--space-2xl) var(--app-pad) var(--space-lg);
+}
+
+.home-name {
+  max-width: none;
+  font-size: clamp(3rem, 9.5vw, 9rem);
+  text-transform: uppercase;
   line-height: 1;
-  color: var(--faint);
-  transition: transform 180ms ease, color 120ms ease;
 }
 
-.btn-order[data-order='oldest'] .order-arrow {
-  transform: rotate(180deg);
+.home-mast .stamp {
+  align-self: start;
+  font-size: var(--text-3xl);
+  padding: var(--space-xs) var(--space-md);
 }
 
-.btn-order:hover:not(:disabled) .order-arrow {
-  color: inherit;
+.wall {
+  --cols: 2;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .order-arrow {
-    transition: color 120ms ease;
+@container (min-width: 640px) {
+  .wall {
+    --cols: 4;
   }
 }
 
-/* Download RAW — film-base amber, the one place negatives are named. */
-/* Filled and bright once it is on, hollow and quiet when it is not — the button
-   reads as the frame's state, which is what the sheet is showing too. */
-.btn-fav[aria-pressed='true'] {
-  color: var(--ink);
-  border-color: var(--ink);
+@container (min-width: 1000px) {
+  .wall {
+    --cols: 6;
+  }
 }
 
-.btn-negatives {
-  border-color: var(--amber-dim);
-  color: var(--amber);
+.wall img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-/* -------------------------------------------------------------- contact sheet */
+.home-rolls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs) var(--space-lg);
+  padding: var(--space-sm) var(--app-pad);
+  border-top: var(--rule-bar) solid var(--color-rule);
+  font-size: var(--text-sm);
+}
+
+.home-rolls a {
+  font-weight: 700;
+  text-decoration-thickness: 2px;
+}
+
+.home-rolls a:hover {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.home-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-xl) var(--app-pad) var(--space-2xl);
+}
+
+.home-foot-actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.signin-mark-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.home-foot .stamp {
+  font-size: var(--text-lg);
+}
+
+/* ------------------------------------------------------------------- sign-in */
+
+.signin {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  min-height: 100vh;
+  border-inline: var(--rule-bar) solid var(--color-rule);
+}
+
+.signin-mark {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-xl);
+  padding: var(--space-2xl) var(--space-xl);
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.signin-mark .stamp {
+  align-self: start;
+  font-size: clamp(4rem, 10vw, 9rem);
+  padding: var(--space-xs) var(--space-lg);
+}
+
+.signin-mark p {
+  font-weight: 700;
+  font-size: var(--text-lead);
+}
+
+.signin-form {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-xl);
+  padding: var(--space-2xl) var(--space-xl);
+  max-width: 640px;
+}
+
+.signin-form h1 {
+  font-size: var(--text-display);
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.signin-form > div > .note {
+  margin-top: var(--space-sm);
+  font-size: var(--text-md);
+}
+
+/* The form as the grid: fields as boxed cells sharing their rules. */
+.signin-fields {
+  display: grid;
+  gap: var(--rule-bar);
+  background: var(--color-rule);
+  border: var(--rule-bar) solid var(--color-rule);
+}
+
+.signin-fields .field {
+  padding: var(--space-sm) var(--space-md) var(--space-md);
+  background: var(--color-paper);
+}
+
+.signin-fields .field:focus-within {
+  background: var(--color-accent);
+}
+
+.signin-fields .field input {
+  border: 0;
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+  background: transparent;
+  padding-inline: 0;
+  font-size: var(--text-lg);
+}
+
+.signin-form .btn {
+  min-height: 56px;
+  font-size: var(--text-lg);
+}
+
+@media (max-width: 52rem) {
+  .signin {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .signin-mark {
+    padding: var(--space-xl) var(--space-lg);
+  }
+  .signin-mark .stamp {
+    font-size: var(--text-3xl);
+  }
+  .signin-form {
+    padding: var(--space-xl) var(--space-lg);
+  }
+}
+
+/* ---------------------------------------------------------------- roll index */
+
+.rolls {
+  --cols: 2;
+}
+
+@container (min-width: 720px) {
+  .rolls {
+    --cols: 3;
+  }
+}
+
+@container (min-width: 1100px) {
+  .rolls {
+    --cols: 4;
+  }
+}
+
+@container (min-width: 1800px) {
+  .rolls {
+    --cols: 5;
+  }
+}
+
+.mosaic > .roll {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  background: var(--color-paper);
+  overflow: hidden;
+}
+
+.roll:hover {
+  background: var(--color-accent);
+}
+
+.roll:active {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.roll:focus-visible {
+  outline: 4px solid var(--color-focus);
+  outline-offset: -4px;
+}
+
+.roll-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Type meets a photograph only on a solid block set flush against the frame. */
+.roll-text {
+  position: relative;
+  padding: var(--space-sm) var(--space-md);
+  max-width: 100%;
+}
+
+.roll-cover .roll-text {
+  background: var(--color-paper);
+  border-top: var(--rule-bar) solid var(--color-rule);
+  border-right: var(--rule-bar) solid var(--color-rule);
+}
+
+.roll-cover:hover .roll-text {
+  background: var(--color-accent);
+}
+
+.roll-cover:active .roll-text {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.roll-name {
+  font-weight: 900;
+  font-size: var(--text-xl);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-display);
+  line-height: 1;
+  overflow-wrap: break-word;
+}
+
+.span-big .roll-name {
+  font-size: var(--text-3xl);
+}
+
+.roll-meta {
+  margin-top: var(--space-2xs);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The one tile that is not a roll: a bare slot with a big plus. */
+.mosaic > .roll-new {
+  align-items: stretch;
+  background: var(--color-paper);
+}
+
+.roll-new .roll-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.roll-plus {
+  font-size: clamp(3rem, 8cqi, 6rem);
+  font-weight: 900;
+  line-height: 0.8;
+}
+
+.roll-new:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ------------------------------------------------------------- contact sheet */
 
 .sheet {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: var(--gutter);
-  padding: var(--gutter);
+  --cols: 2;
+}
+
+@container (min-width: 560px) {
+  .sheet {
+    --cols: 3;
+  }
+}
+
+@container (min-width: 820px) {
+  .sheet {
+    --cols: 4;
+  }
+}
+
+@container (min-width: 1080px) {
+  .sheet {
+    --cols: 5;
+  }
+}
+
+@container (min-width: 1300px) {
+  .sheet {
+    --cols: 6;
+  }
+}
+
+@container (min-width: 1700px) {
+  .sheet {
+    --cols: 7;
+  }
+}
+
+@container (min-width: 2100px) {
+  .sheet {
+    --cols: 8;
+  }
+}
+
+/* A wrapper only so the checkbox can be its own control: the frame is a button
+   and a button cannot contain one. */
+.cell {
+  position: relative;
 }
 
 .frame {
   position: relative;
   display: block;
   width: 100%;
+  height: 100%;
   padding: 0;
   border: 0;
-  background: var(--surface);
-  border-radius: var(--radius);
+  background: var(--color-paper-2);
   overflow: hidden;
-  aspect-ratio: 3 / 2;
+}
+
+.frame:focus-visible {
+  outline: 4px solid var(--color-focus);
+  outline-offset: -4px;
 }
 
 .frame img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
   opacity: 0;
-  transition: opacity 300ms ease, transform 400ms ease;
+  transition: opacity var(--dur-short) linear;
 }
 
 .frame img.loaded {
   opacity: 1;
 }
 
-.frame:hover img.loaded {
-  transform: scale(1.02);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .frame img {
-    transition: opacity 300ms ease;
-  }
-  .frame:hover img.loaded {
-    transform: none;
-  }
-}
-
-/* Frame number, grease-pencilled into the corner of the cell. */
+/* Frame number: a paper tab in the corner, always printed. */
 .frame-no {
   position: absolute;
-  left: 6px;
-  bottom: 5px;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--ink);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
-  opacity: 0;
-  transition: opacity 120ms ease;
+  left: 0;
+  bottom: 0;
+  padding: var(--space-3xs) var(--space-xs);
+  background: var(--color-paper);
+  border-top: var(--rule-bar) solid var(--color-rule);
+  border-right: var(--rule-bar) solid var(--color-rule);
+  font-size: var(--text-xs);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  color: var(--color-ink);
 }
 
-.frame:hover .frame-no,
-.frame:focus-visible .frame-no {
-  opacity: 0.85;
+.frame:hover .frame-no {
+  background: var(--color-accent);
 }
 
-/* Picked out by the owner. Opposite corner to both the number and the check, and
-   painted at all times — spotting a favourite in a roll at a glance is the whole
-   job. A glyph and not a border: --amber is negatives and --safelight is
-   destructive, and a third colour meaning would cost both of them their one. */
+/* Favourited: a yellow tab with an ink heart, always painted. */
 .frame-fav {
   position: absolute;
-  top: 5px;
-  right: 6px;
-  font-size: 13px;
-  line-height: 1;
-  color: var(--ink);
-  opacity: 0.9;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: var(--color-accent);
+  border-left: var(--rule-bar) solid var(--color-rule);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+  color: var(--color-accent-ink);
   pointer-events: none;
 }
 
-/* ----------------------------------------------------------------- selection */
-
-/* A wrapper only so the checkbox can be its own control — the frame is a button
-   and a button cannot contain one. */
-.cell {
-  position: relative;
+.frame-fav svg {
+  width: 14px;
+  height: 14px;
 }
 
-/* Grease pencil on the sheet: off-white and inset, leaving amber for negatives
-   and safelight for destructive actions. An overlay rather than an inset
-   box-shadow on .frame — that paints under the element's content, so the img at
-   width/height 100% would hide the ring the moment the thumbnail loaded.
-   A pseudo-element also leaves the outline property free for the focus ring. */
+/* Selected: a thick ink frame inside the cell. An overlay, so the outline
+   property stays free for the focus ring. */
 .frame-selected::after {
   content: '';
   position: absolute;
   inset: 0;
-  border: 3px solid var(--ink);
-  border-radius: var(--radius);
+  border: 6px solid var(--color-ink);
   pointer-events: none;
 }
 
-/* Mirrors .frame-no in the opposite corner rather than sharing it — same
-   grease-pencil corner vocabulary, no collision with the frame number. */
 .frame-check {
   position: absolute;
-  right: 6px;
-  bottom: 5px;
-  width: 20px;
-  height: 20px;
+  right: var(--space-xs);
+  bottom: var(--space-xs);
+  width: 28px;
+  height: 28px;
   padding: 0;
   display: grid;
   place-items: center;
-  font-size: 12px;
+  font-size: var(--text-sm);
+  font-weight: 900;
   line-height: 1;
-  border: 1px solid var(--ink);
-  border-radius: var(--radius);
-  background: rgba(10, 11, 13, 0.55);
+  border: var(--rule-bar) solid var(--color-rule);
+  background: var(--color-paper);
   color: transparent;
   opacity: 0;
-  transition: opacity 120ms ease;
 }
 
 .cell:hover .frame-check,
@@ -431,38 +986,39 @@ button {
   opacity: 1;
 }
 
-.frame-check[aria-pressed='true'] {
-  opacity: 1;
-  background: var(--ink);
-  color: var(--bg);
+.frame-check:hover {
+  color: var(--color-muted);
 }
 
-/* Touch has no hover, so the way into selection mode has to stay visible — but
-   faint. At full opacity every cell on a phone carries a permanent box, which is
-   most of the sheet on the device most share links are opened on. The
-   aria-pressed rule outranks this, so a selected check still reads solid. */
+.frame-check:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.frame-check:active,
+.frame-check[aria-pressed='true'] {
+  opacity: 1;
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+/* Touch has no hover, so the way into selection stays visible, but faint. */
 @media (hover: none) {
   .frame-check {
-    opacity: 0.4;
+    opacity: 0.6;
   }
 }
 
-/* An empty cell developing: a light sweep across the frame, staggered per cell
-   by an inline animation-delay. `background-size` on a gradient is what moves —
-   no extra element, and nothing animates layout. */
+/* A cell developing: a band of paper sweeping across it. */
 .frame-skeleton {
   background-image: linear-gradient(
     100deg,
-    var(--surface) 42%,
-    var(--surface-high) 50%,
-    var(--surface) 58%
+    var(--color-paper-2) 42%,
+    var(--color-paper) 50%,
+    var(--color-paper-2) 58%
   );
   background-size: 300% 100%;
   animation: develop 1.5s ease-in-out infinite;
-}
-
-.frame-skeleton .frame-no {
-  opacity: 0.3;
 }
 
 @keyframes develop {
@@ -485,19 +1041,17 @@ button {
   display: grid;
   place-items: center;
   height: 100%;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  color: var(--faint);
+  font-size: var(--text-sm);
+  font-weight: 900;
+  color: var(--color-muted);
 }
 
 /* ------------------------------------------------------------------ lightbox */
 
 /*
- * A native <dialog>, opened with showModal(): the top layer is what puts it over
- * the sheet, so it needs no z-index, and Esc is the platform's. Everything below
- * the background is undoing the UA's own dialog box — border, padding, auto
- * margins and a fit-content size that would otherwise shrink it to the image.
+ * A native <dialog>, opened with showModal(). Everything below the background
+ * undoes the UA's dialog box: border, padding, auto margins and a fit-content
+ * size that would otherwise shrink it to the image.
  */
 .lightbox {
   position: fixed;
@@ -509,87 +1063,126 @@ button {
   margin: 0;
   padding: 0;
   border: 0;
-  color: inherit;
-  background: rgba(10, 11, 13, 0.97);
+  color: var(--color-ink);
+  background: var(--color-paper-2);
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 
 /*
- * Flex, not grid, and deliberately so.
- *
- * `display: grid` with `place-items: center` auto-sizes the implicit track to the
- * image's intrinsic size, so `max-height: 100%` resolves against the *image*
- * rather than the stage and constrains nothing — a 2400px frame renders at 2400px
- * inside a 754px box, overflowing a fixed-position parent that cannot scroll. The
- * result looks like the viewer is stuck zoomed in.
- *
- * A flex container has a definite height here, so percentage max-* on the item
- * resolves against the stage. min-height/min-width: 0 stop the item's intrinsic
- * size from forcing the flex line open.
+ * Flex, not grid, and deliberately so: `display: grid` with `place-items:
+ * center` sizes the track to the image, so `max-height: 100%` resolves against
+ * the image and constrains nothing. A flex container has a definite height
+ * here; min-height/min-width: 0 stop the item forcing the line open.
  */
 .lightbox-stage {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--space-lg) var(--space-3xl);
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-  /* The stage handles pinch and drag itself; without this the browser eats the
-     gestures as page zoom and scroll before pointermove ever fires. */
+  /* The stage handles pinch and drag itself. */
   touch-action: none;
 }
 
 .lightbox-stage img {
   max-width: 100%;
   max-height: 100%;
-  /* Never upscale past the derivative's real pixels — contain alone would. */
+  /* Never upscale past the derivative's real pixels. */
   width: auto;
   height: auto;
   object-fit: contain;
+  border: var(--rule-bar) solid var(--color-rule);
 }
 
 .lightbox-bar {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-xs) var(--space-md);
   flex-wrap: wrap;
-  padding: 14px 20px;
-  border-top: 1px solid var(--line);
-  background: var(--bg);
+  padding: var(--space-sm) var(--app-pad);
+  border-top: var(--rule-bar) solid var(--color-rule);
+  background: var(--color-paper);
 }
 
-/* EXIF reads like a camera data-back: monospaced, spaced out, unemphatic. */
+.lightbox-title {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: baseline;
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.lightbox-title strong {
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
 .exif {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  color: var(--muted);
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: var(--space-2xs) var(--space-md);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
 }
 
 .lightbox-nav {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  background: rgba(32, 34, 38, 0.8);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  width: 40px;
-  height: 64px;
+  width: 56px;
+  height: 80px;
   display: grid;
   place-items: center;
-  font-size: 18px;
+  border: var(--rule-bar) solid var(--color-rule);
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.lightbox-nav svg {
+  width: 20px;
+  height: 20px;
+}
+
+.lightbox-nav:hover {
+  background: var(--color-accent);
+}
+
+.lightbox-nav:active {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.lightbox-nav:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .lightbox-nav.prev {
-  left: 12px;
+  left: var(--space-lg);
 }
+
 .lightbox-nav.next {
-  right: 12px;
+  right: var(--space-lg);
+}
+
+@media (max-width: 40rem) {
+  .lightbox-stage {
+    padding: var(--space-sm);
+  }
+  .lightbox-nav {
+    width: 40px;
+    height: 56px;
+  }
+  .lightbox-nav.prev {
+    left: var(--space-xs);
+  }
+  .lightbox-nav.next {
+    right: var(--space-xs);
+  }
 }
 
 /* --------------------------------------------------------------------- forms */
@@ -597,15 +1190,13 @@ button {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-2xs);
 }
 
 label {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--faint);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-ink);
 }
 
 input[type='text'],
@@ -615,24 +1206,34 @@ input[type='number'],
 input[type='month'],
 textarea,
 select {
-  font: inherit;
-  color: var(--ink);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 9px 11px;
+  min-height: 48px;
   width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: var(--rule-bar) solid var(--color-rule);
+  border-radius: 0;
 }
 
-input:focus,
-textarea:focus,
-select:focus {
-  border-color: var(--faint);
-  outline: none;
+input:hover,
+textarea:hover,
+select:hover {
+  background: var(--color-paper-2);
 }
 
-/* Vertical only: the modal sizes the width, and a user-widened textarea would
-   drag the dialog out with it. */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 0;
+}
+
+input:disabled,
+select:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 textarea {
   resize: vertical;
 }
@@ -640,422 +1241,242 @@ textarea {
 .check {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-family: var(--sans);
-  font-size: 14px;
-  letter-spacing: normal;
-  text-transform: none;
-  color: var(--ink);
+  gap: var(--space-xs);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-ink);
 }
 
-/* --ink, not --amber: this was dead CSS until the share form's "Allow
-   downloads" box used it, and amber means negatives and nothing else. */
 .check input {
-  accent-color: var(--ink);
-  width: 16px;
-  height: 16px;
-}
-
-/* ------------------------------------------------------------------- homepage */
-
-/* The same gutters and the same 3:2 cell as a contact sheet, printed bigger:
-   this is one wall of pictures rather than a sheet to work through, so there is
-   no cell wrapper, no number, no check and nothing to click. */
-.wall {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--gutter);
-  padding: var(--gutter);
-}
-
-.wall img {
-  width: 100%;
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
-  display: block;
-  background: var(--surface);
-  border-radius: var(--radius);
-}
-
-/* Same mono line as .edge-data: a quiet index of links, not a second header. */
-.home-rolls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  padding: 16px 24px 0;
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-
-.home-rolls a {
-  color: var(--ink);
-}
-
-.home-foot {
-  padding: 28px 24px 40px;
+  accent-color: var(--color-ink);
+  width: 18px;
+  height: 18px;
+  margin: 0;
 }
 
 /* --------------------------------------------------------------- shell + misc */
 
+/* Only the "Link closed" and "Not configured" screens use it now. */
 .shell {
-  max-width: 460px;
+  max-width: 640px;
   margin: 14vh auto;
-  padding: 28px 24px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  padding: var(--space-xl) var(--space-lg);
+  border: var(--rule-bar) solid var(--color-rule);
 }
 
 .shell h1 {
-  font-family: var(--condensed);
-  font-weight: 600;
+  font-size: var(--text-display-s);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  font-size: 30px;
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-sm);
 }
 
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-
-.rolls {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 1px;
-  background: var(--line);
-  border-top: 1px solid var(--line);
-}
-
-.roll {
-  position: relative;
-  background: var(--bg);
-  border: 0;
-  padding: 0;
-  text-align: left;
-  transition: background 120ms ease;
-}
-
-.roll:hover {
-  background: var(--surface);
-}
-
-.roll-text {
-  position: relative;
-  padding: 20px;
-}
-
-/* Same 3:2 as a contact-sheet cell, with the name edge-printed over the frame. */
-.roll-cover {
-  aspect-ratio: 3 / 2;
-  display: flex;
-  align-items: flex-end;
-  overflow: hidden;
-}
-
-.roll-cover img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: filter 120ms ease;
-}
-
-/* A cover fills the tile, so .roll:hover's background change is invisible
-   under it. Lighten the image by the same amount instead (--bg → --surface). */
-.roll-cover:hover img {
-  filter: brightness(1.12);
-}
-
-.roll-cover .roll-text {
-  width: 100%;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent);
-}
-
-.roll-cover .roll-meta {
-  color: var(--ink);
-  opacity: 0.75;
-}
-
-/* The one tile that is not a roll: dashed, and inset with outline-offset so it
-   reads as an empty slot rather than fighting the grid's 1px hairlines. No
-   aspect-ratio — a grid item stretches to its row, so it matches a cover tile
-   and a text-only one without knowing which is beside it. The min-height is for
-   the row where it is the only tile. */
-.roll-new {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 132px;
-  outline: 1px dashed var(--line);
-  outline-offset: -12px;
-  transition: background 120ms ease, outline-color 120ms ease;
-}
-
-.roll-new .roll-name {
-  color: var(--muted);
-  font-size: 18px;
-}
-
-.roll-new:hover:not(:disabled) {
-  outline-color: var(--faint);
-}
-
-.roll-new:hover:not(:disabled) .roll-name {
-  color: var(--ink);
-}
-
-/* Greys out with the toolbar while an upload runs — the prompt it opens would
-   land on top of the upload's own dialogs. */
-.roll-new:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.roll-name {
-  font-family: var(--condensed);
-  font-weight: 600;
-  font-size: 22px;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
-.roll-meta {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: var(--faint);
-  margin-top: 4px;
-}
-
-.note {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.error {
-  font-size: 13px;
-  color: var(--safelight);
-}
-
-/* Announced, never drawn — the selection count for screen readers. */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  gap: var(--space-md);
 }
 
 .empty {
-  padding: 64px 24px;
-  text-align: center;
-  color: var(--muted);
+  padding: var(--space-3xl) var(--app-pad);
 }
 
 .empty h2 {
-  font-family: var(--condensed);
+  font-size: var(--text-section);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--ink);
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-sm);
 }
 
+.empty .note {
+  font-size: var(--text-md);
+  max-width: 52ch;
+}
+
+/* Scaled, not widened: transform is the only property that moves. */
 .progress {
-  height: 2px;
-  background: var(--line);
+  height: 8px;
+  background: var(--color-paper-3);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
   overflow: hidden;
 }
 
 .progress-bar {
   height: 100%;
-  background: var(--amber);
-  transition: width 200ms ease;
+  background: var(--color-ink);
+  transform-origin: left;
+  transition: transform var(--dur-short) linear;
 }
 
-/* Everything between the sticky toolbar and the sheet: the create form, the
-   fresh link, the share list. Its own surface and rule, or it reads as a
-   ragged extension of the toolbar sitting above it. */
+/* Everything between the sticky toolbar and the sheet. */
 .panel {
-  padding: 18px 24px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  padding: var(--space-lg) var(--app-pad);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  border-bottom: var(--rule-bar) solid var(--color-rule);
 }
 
-/* One row on a desktop, wrapping to a column on a phone — the fields are short
-   and a stacked form for three of them reads like a much bigger commitment. */
 .share-form {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 14px;
+  gap: var(--space-md);
 }
 
 .share-form .field {
   flex: 1 1 180px;
 }
 
-/* The checkbox is a bare 16px line beside 38px-tall inputs; flex-end alone
-   pins it to the very bottom edge. Pad it to sit with the field text. */
 .share-form .check {
-  padding-bottom: 10px;
+  padding-bottom: var(--space-sm);
 }
 
-/* Native <details>, no JS. The marker is the whole affordance, so the summary
-   is set like a section head rather than a control. */
 .shares-panel summary {
   cursor: pointer;
-  /* Toggling twice quickly is a double-click, which selects the label. */
   user-select: none;
   -webkit-user-select: none;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--faint);
+  font-size: var(--text-sm);
+  font-weight: 700;
 }
 
 .shares-panel summary:hover {
-  color: var(--ink);
+  text-decoration: underline;
+}
+
+.shares-panel summary:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .shares-panel[open] summary {
-  margin-bottom: 14px;
+  margin-bottom: var(--space-md);
 }
 
-/* Five nowrap columns and an unbounded label do not fit a phone. Scroll the
-   table inside its own box rather than letting it widen the page body. */
 .shares-scroll {
   overflow-x: auto;
 }
 
-/* Live links, set like the edge print: mono, uppercase heads, data unemphatic. */
+/* A boxed table: 3px around, hairlines between rows. */
 .shares {
   border-collapse: collapse;
-  font-family: var(--mono);
-  font-size: 12px;
+  border: var(--rule-bar) solid var(--color-rule);
+  background: var(--color-paper);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .shares th {
   text-align: left;
-  font-weight: 400;
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--faint);
-  border-bottom: 1px solid var(--line);
-  padding: 0 18px 6px 0;
+  font-weight: 700;
+  border-bottom: var(--rule-bar) solid var(--color-rule);
+  padding: var(--space-xs) var(--space-md);
 }
 
 .shares td {
-  color: var(--muted);
-  border-bottom: 1px solid var(--line);
-  padding: 6px 18px 6px 0;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  padding: var(--space-2xs) var(--space-md);
   white-space: nowrap;
 }
 
-/* Expired links are listed, not hidden — TTL deletion lags up to 48 hours. */
+.shares tbody tr:hover td {
+  background: var(--color-accent);
+}
+
+/* Expired links are listed, not hidden: TTL deletion lags up to 48 hours. */
 .shares .expired td {
-  opacity: 0.5;
+  color: var(--color-muted);
+  text-decoration: line-through;
 }
 
 .share-link {
-  font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--text-md);
+  font-weight: 700;
   word-break: break-all;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 10px;
-  color: var(--amber);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border: var(--rule-bar) solid var(--color-rule);
+  padding: var(--space-sm);
 }
 
 /* --------------------------------------------------------------------- modal */
 
-/*
- * A print easel on the bench: the same surface and rule as a panel, lifted off
- * the sheet by a shadow rather than by a colour, because there is no colour
- * spare. In the top layer via showModal(), so no z-index here — it sits over the
- * lightbox by construction.
- */
+/* In the top layer via showModal(), so it sits over the lightbox by
+   construction. Depth is the border, not a shadow. */
 .modal {
   margin: auto;
-  width: min(420px, calc(100vw - 32px));
+  width: 100%;
+  max-width: min(480px, calc(100% - 2 * var(--space-md)));
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  border: var(--rule-bar) solid var(--color-rule);
+  border-radius: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
 }
 
 .modal::backdrop {
-  background: rgba(10, 11, 13, 0.72);
+  background: var(--color-scrim);
 }
 
 .modal-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 22px 24px;
+  gap: var(--space-md);
+  padding: var(--space-lg);
 }
 
-/* Set like the roll names, one step down — it names the thing being acted on. */
 .modal-title {
   margin: 0;
-  font-family: var(--condensed);
-  font-weight: 600;
-  font-size: 20px;
+  max-width: none;
+  font-size: var(--text-xl);
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  line-height: 1;
 }
 
-/* Enough rolls to overflow is ordinary; scroll the list, not the dialog. */
 .modal-choices {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
   max-height: 44vh;
   overflow-y: auto;
 }
 
-/* Roll name left, "already there" right, on one line — the note is a reason to
-   look twice, not a second row of list. */
 .modal-choices .btn {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-sm);
   text-align: left;
+  margin-top: calc(var(--rule-bar) * -1);
+}
+
+.modal-choices .btn:first-child {
+  margin-top: 0;
 }
 
 .modal-note {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--faint);
+  font-size: var(--text-xs);
+  font-weight: 400;
   white-space: nowrap;
 }
 
 .modal-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: var(--space-xs);
 }
 
-@media (max-width: 620px) {
-  .edge,
-  .toolbar {
-    padding-left: 14px;
-    padding-right: 14px;
+@media (max-width: 40rem) {
+  :root {
+    --app-pad: var(--space-md);
   }
-  .sheet {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  .nav-primary {
+    gap: var(--space-lg);
+  }
+  .nav-primary .nav-link:not(.nav-sub) {
+    font-size: var(--text-md);
+  }
+  .edge {
+    padding-top: var(--space-xl);
+  }
+  .home-mast {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
