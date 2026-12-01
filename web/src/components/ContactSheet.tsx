@@ -49,7 +49,7 @@ function Frame({
     <div className={big ? 'cell span-big' : 'cell'}>
       <button
         type="button"
-        className={`photo${selected ? ' frame-selected' : ''}`}
+        className={`frame${selected ? ' frame-selected' : ''}`}
         // Shift-click ranges only once the mode is on — outside it this button
         // opens the lightbox, and the checkmark is still the only way in.
         onClick={(e) => (selecting ? onToggle(e.shiftKey) : onOpen())}
@@ -161,7 +161,7 @@ export function SkeletonSheet() {
       {Array.from({ length: 12 }, (_, index) => (
         <div
           key={index}
-          className="photo frame-skeleton"
+          className="frame frame-skeleton"
           style={{ animationDelay: `${index * 90}ms` }}
         >
           <span className="frame-no">{String(index + 1).padStart(2, '0')}</span>
