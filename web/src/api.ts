@@ -8,13 +8,13 @@ export interface PhotoView {
   photoId: string;
   basename: string;
   takenAt: string;
-  /** When the frame entered the library — how a pending one is told from a stuck one. */
+  /** When the photo entered the library — how a pending one is told from a stuck one. */
   uploadedAt: string;
-  /** Set only on a frame in the trash. Absent everywhere else, so it doubles as
+  /** Set only on a photo in the trash. Absent everywhere else, so it doubles as
    * "is this in the bin". */
   deletedAt?: string;
   /** Picked out by the owner, and when. Admin payloads only — a share viewer is
-   * never told which frames are favourites. Absent means it is not one. */
+   * never told which photos are favourites. Absent means it is not one. */
   favoritedAt?: string;
   ready: boolean;
   hasRaw: boolean;
@@ -41,7 +41,7 @@ export interface FolderView {
   /** Derivative key is `f/<coverPhotoId>/thumb.webp` — no API field needed. */
   coverPhotoId?: string;
   /**
-   * Which end of the roll frame 01 is; absent means 'newest'. The share view gets
+   * Which end of the roll photo 01 is; absent means 'newest'. The share view gets
    * its photos already in this order — the admin applies it to the newest-first
    * list the API returns, so reading a roll costs no extra folder lookup.
    */
@@ -189,7 +189,7 @@ export const adminApi = (token: TokenSource) => ({
     ),
 
   /**
-   * Drops the roll and its share links. Never refuses, and never loses a frame —
+   * Drops the roll and its share links. Never refuses, and never loses a photo —
    * a folder holds pointers, so the photos stay in the library.
    */
   deleteFolder: (folderId: string) =>
@@ -202,7 +202,7 @@ export const adminApi = (token: TokenSource) => ({
   listLibrary: () => request<{ photos: PhotoView[] }>('/api/photos', {}, token),
 
   /**
-   * Frames land in the library, in no roll. Filing them is `attachPhotos`.
+   * Photos land in the library, in no roll. Filing them is `attachPhotos`.
    *
    * `noPreview` names the files that will be stored without one — a RAW with no
    * JPEG sibling in a format derive cannot extract a preview from. They upload
@@ -229,8 +229,8 @@ export const adminApi = (token: TokenSource) => ({
 
   /**
    * Puts the photograph in the trash, out of every roll at once. Nothing is
-   * destroyed: the bytes stay put and `restorePhoto` puts the frame back in the
-   * rolls it was in. Taking a frame out of one roll is still `detachPhotos`.
+   * destroyed: the bytes stay put and `restorePhoto` puts the photo back in the
+   * rolls it was in. Taking a photo out of one roll is still `detachPhotos`.
    */
   trashPhoto: (photoId: string) =>
     request<void>(`/api/photos/${photoId}`, { method: 'DELETE' }, token),
@@ -248,7 +248,7 @@ export const adminApi = (token: TokenSource) => ({
 
   /**
    * Destroys the photograph. The only call here that can lose an image, and it
-   * only reaches a frame already in the trash.
+   * only reaches a photo already in the trash.
    */
   purgePhoto: (photoId: string) =>
     request<void>(`/api/trash/${photoId}`, { method: 'DELETE' }, token),
@@ -273,7 +273,7 @@ export const adminApi = (token: TokenSource) => ({
     ),
 
   /**
-   * How many of these frames each roll already holds, keyed by folder id. Rolls
+   * How many of these photos each roll already holds, keyed by folder id. Rolls
    * holding none are absent. Feeds the "already there" note in the roll picker;
    * re-adding is a no-op either way.
    */
@@ -285,7 +285,7 @@ export const adminApi = (token: TokenSource) => ({
     ),
 
   /**
-   * Which rolls each photo is in, keyed by photo id. A frame in no roll is
+   * Which rolls each photo is in, keyed by photo id. A photo in no roll is
    * absent rather than present with an empty list — that absence is exactly what
    * *Unfiled* filters on, so read it as `memberships[id] ?? []`.
    */
@@ -293,13 +293,13 @@ export const adminApi = (token: TokenSource) => ({
     request<{ memberships: Record<string, string[]> }>('/api/memberships', {}, token),
 
   /**
-   * Runs derive again for one frame. Returns as soon as S3 has the copy — the
+   * Runs derive again for one photo. Returns as soon as S3 has the copy — the
    * derivatives land seconds later, so the caller polls rather than waits.
    */
   develop: (photoId: string) =>
     request<{ ok: true }>(`/api/photos/${photoId}/develop`, { method: 'POST' }, token),
 
-  /** Hearts a frame or unhearts it. One field on the photograph — no roll, no
+  /** Hearts a photo or unhearts it. One field on the photograph — no roll, no
    * membership, and nothing to keep in step with a count. */
   setFavorite: (photoId: string, on: boolean) =>
     request<void>(
@@ -342,7 +342,7 @@ export type AdminApi = ReturnType<typeof adminApi>;
 // ----------------------------------------------------------------- public API
 
 /**
- * The homepage's favourites: a signed thumbnail per frame and nothing else — no
+ * The homepage's favourites: a signed thumbnail per photo and nothing else — no
  * basename, no EXIF, no download. The URLs are good for 12 hours, so a tab left
  * open overnight needs a reload before the pictures come back.
  */
@@ -437,7 +437,7 @@ export function saveAs({ url, filename }: DownloadTarget) {
 }
 
 /**
- * Downloads a selection one frame at a time, reporting progress and carrying on
+ * Downloads a selection one photo at a time, reporting progress and carrying on
  * past a failure.
  *
  * Sequential with a 150ms gap because browsers silently drop a burst of
@@ -445,7 +445,7 @@ export function saveAs({ url, filename }: DownloadTarget) {
  * URL is signed immediately before its download: DOWNLOAD_TTL is five minutes
  * and a long batch would outlive URLs minted up front.
  *
- * It does not stop at the first error: a transient failure on frame 12 should not
+ * It does not stop at the first error: a transient failure on photo 12 should not
  * abandon 13 through 40, and an expired link reads plainly enough in the summary
  * (`Downloaded 0 of 40`). Returns the ids that did not land so the caller can narrow the
  * selection to them; pressing the button again retries exactly those.
@@ -468,7 +468,7 @@ export async function downloadEach(
   }
 
   // Failures are named, not counted: the caller keeps them selected, so the
-  // names are what say which frames the button is about to retry.
+  // names are what say which photos the button is about to retry.
   const names = failed.map((p) => p.basename).join(', ');
   return {
     failed: failed.map((p) => p.photoId),

@@ -93,7 +93,7 @@ export function SheetFilters({ photos, value, onChange, memberships, shown }: Pr
         Undeveloped
       </label>
 
-      {/* Disabled rather than optimistic: with no memberships loaded every frame
+      {/* Disabled rather than optimistic: with no memberships loaded every photo
           looks unfiled, which would flash the whole library as the answer. */}
       <label className="check">
         <input

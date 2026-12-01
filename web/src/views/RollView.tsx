@@ -26,11 +26,11 @@ import { AdminNav } from '../components/AdminNav';
 import { useUpload } from '../components/useUpload';
 
 /**
- * The pending-frame poll, bounded.
+ * The pending-photo poll, bounded.
  *
  * ponytail: a fixed ceiling rather than exponential backoff. Derivatives land in
  * seconds; anything still pending after two minutes is stuck, not slow. The
- * ceiling is the point — a frame that can *never* develop (a RAW-only .CR3 has
+ * ceiling is the point — a photo that can *never* develop (a RAW-only .CR3 has
  * no preview extractor) had an open tab re-reading the whole library every four
  * seconds indefinitely, ~900 calls an hour. Raise the count if a slow batch ever outruns
  * it; do not remove it.
@@ -39,7 +39,7 @@ const POLL_MS = 4000;
 const POLL_ROUNDS = 30;
 
 /**
- * Re-reads the sheet while any frame is still undeveloped, up to the ceiling.
+ * Re-reads the sheet while any photo is still undeveloped, up to the ceiling.
  *
  * Derivatives land a few seconds after upload, so this polls while any are
  * pending. Each tick bumps the round count, which re-runs the effect and
@@ -97,7 +97,7 @@ interface Props {
  *
  * Mounted per roll — `key={folder.folderId}` in Admin — so changing rolls throws
  * this state away rather than unsetting it field by field. The sheet, the open
- * frame, the selection and the status line all describe the roll that was open,
+ * photo, the selection and the status line all describe the roll that was open,
  * and none of them survives leaving it.
  */
 export function RollView({
@@ -134,7 +134,7 @@ export function RollView({
   // while a batch runs — leaving the roll mid-delete is not a thing to offer.
   const [batching, setBatching] = useState(false);
   const [error, setError] = useState<string>();
-  // What a batch actually did — "Added 12 frame(s) to Iceland (3 already there)",
+  // What a batch actually did — "Added 12 photo(s) to Iceland (3 already there)",
   // or a running count while a long delete works through the selection.
   const [status, setStatus] = useState<string>();
   const { selected, setSelected, toggle, clear, retain } = useSelection();
@@ -162,7 +162,7 @@ export function RollView({
       folderId === LIBRARY_ID ? api.listMemberships() : undefined,
     ]);
     // Favourites is a filter over the library, not a folder — narrowed here
-    // rather than in `visible` so that the frame count, the empty state, Select
+    // rather than in `visible` so that the photo count, the empty state, Select
     // all and `retain` below all describe the sheet rather than the library
     // behind it.
     const onSheet =
@@ -178,7 +178,7 @@ export function RollView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [folderId]);
 
-  // What is actually on the sheet. Frame numbers run over this, which is
+  // What is actually on the sheet. Photo numbers run over this, which is
   // correct: a contact sheet numbers what is printed on it — so the roll's
   // order is applied here, and All photos stays newest-first: it is an inbox,
   // and it has no folder record to hold the field.
@@ -192,7 +192,7 @@ export function RollView({
   }, [isLibrary, isTrash, photos, filters, memberships, folder.sortOrder]);
 
   // Over `visible`, not `photos`: select-all means what is printed on the sheet,
-  // the same list the frame numbers and the lightbox run over.
+  // the same list the photo numbers and the lightbox run over.
   const allSelected =
     !!visible?.length && visible.every((p) => selected.has(p.photoId));
 
@@ -200,7 +200,7 @@ export function RollView({
     refresh().catch((err: Error) => setError(err.message));
   }, [refresh]);
 
-  // Not in the trash: an undeveloped frame in the bin is not waiting on
+  // Not in the trash: an undeveloped photo in the bin is not waiting on
   // anything, and polling it would re-read the whole library for no answer.
   const { pending, stalled, restart } = usePendingPoll(
     isTrash ? undefined : photos,
@@ -213,9 +213,9 @@ export function RollView({
     refresh().catch((err: Error) => setError(err.message));
   };
 
-  // Photos offers the upload too, since that is where new frames land. Filing
+  // Photos offers the upload too, since that is where new photos land. Filing
   // declined leaves you here, so it re-reads the sheet and starts the poll
-  // that watches the new frames develop.
+  // that watches the new photos develop.
   const upload = useUpload({ api, folders, onFolderCreated, onUnfiled: checkAgain });
 
   const renameRoll = async () => {
@@ -249,7 +249,7 @@ export function RollView({
   };
 
   /**
-   * Drops the roll. No frame is at risk: a roll holds pointers, so the
+   * Drops the roll. No photo is at risk: a roll holds pointers, so the
    * photographs stay in the library and in any other roll they are in.
    */
   const deleteRoll = async () => {
@@ -257,7 +257,7 @@ export function RollView({
 
     const ok = await confirm({
       title: `Delete the album “${folder.name}” and its share links?`,
-      body: `The ${photos.length} frame(s) in it stay in Photos.`,
+      body: `The ${photos.length} photo(s) in it stay in Photos.`,
       confirmLabel: 'Delete album',
       danger: true,
     });
@@ -282,13 +282,45 @@ export function RollView({
     );
 
   const setCover = async (photo: PhotoView) => {
+    // The lightbox stays open: the cover button filling in is the answer.
     onFolderUpdated(await api.updateFolder(folderId, { coverPhotoId: photo.photoId }));
+  };
+
+  /** Out of this roll only; the photograph stays in the library. */
+  const removeFromRoll = async (photo: PhotoView) => {
+    const ok = await confirm({
+      title: `Remove ${photo.basename} from ${folder.name}?`,
+      body: 'The photograph stays in your library and in any other album.',
+      confirmLabel: 'Remove',
+    });
+    if (!ok) return;
     setOpenIndex(undefined);
+    await api.detachPhotos(folderId, [photo.photoId]);
+    setStatus(`Removed ${photo.basename} from ${folder.name}.`);
+    await refresh();
+    // The count changed, and removing the cover photo cleared it.
+    await reloadFolders();
+  };
+
+  /** The one irreversible action, offered on a photo only from the trash. */
+  const purgePhoto = async (photo: PhotoView) => {
+    const ok = await confirm({
+      title: `Permanently destroy ${photo.basename}?`,
+      body:
+        'This deletes the original, the RAW and the previews. There is no ' +
+        'copy anywhere and this cannot be undone.',
+      confirmLabel: 'Destroy',
+      danger: true,
+    });
+    if (!ok) return;
+    setOpenIndex(undefined);
+    await api.purgePhoto(photo.photoId);
+    await refresh();
   };
 
   /**
-   * Throws one frame away. Not danger red and it does not say permanently,
-   * because it is not: the frame goes to the trash with its bytes intact and
+   * Throws one photo away. Not danger red and it does not say permanently,
+   * because it is not: the photo goes to the trash with its bytes intact and
    * comes back from there. Emptying the trash is the irreversible half.
    */
   const removePhoto = async (photo: PhotoView) => {
@@ -313,7 +345,7 @@ export function RollView({
   };
 
   /**
-   * Re-fires derive for one frame. The API copies the source onto itself and
+   * Re-fires derive for one photo. The API copies the source onto itself and
    * returns; the derivatives arrive seconds later, so put the poll back on.
    */
   const develop = async (photo: PhotoView) => {
@@ -333,13 +365,13 @@ export function RollView({
   };
 
   /**
-   * Hearts a frame, or unhearts it.
+   * Hearts a photo, or unhearts it.
    *
    * Written into the sheet first and reconciled by a refresh only if the call
    * fails: it is one boolean on one row, and re-reading the whole library to
    * paint a heart is the cost of the poll this view already had to bound. On
-   * the favourites sheet an unheart drops the frame — `flatMap` over `map`, so
-   * it leaves rather than lingers as a frame with no mark on it.
+   * the favourites sheet an unheart drops the photo — `flatMap` over `map`, so
+   * it leaves rather than lingers as a photo with no mark on it.
    */
   const toggleFavorite = async (photo: PhotoView) => {
     const on = !photo.favoritedAt;
@@ -352,7 +384,7 @@ export function RollView({
             : { ...p, favoritedAt: on ? new Date().toISOString() : undefined },
       ),
     );
-    // The open frame has just left the sheet; the lightbox would land on its
+    // The open photo has just left the sheet; the lightbox would land on its
     // neighbour, which is not what pressing F asked for.
     if (isFavorites && !on) setOpenIndex(undefined);
 
@@ -479,13 +511,13 @@ export function RollView({
       )}
 
       {/* What the bin holds and what it is costing. Nothing sweeps it on a
-          timer — the trash is emptied by selecting frames and destroying them,
+          timer — the trash is emptied by selecting photos and destroying them,
           so the number has to be visible or it is a bill found later. */}
       {isTrash && photos && photos.length > 0 && (
         <p className="note" style={{ padding: '16px 24px' }}>
-          {photos.length} {photos.length === 1 ? 'frame' : 'frames'} in the trash
+          {photos.length} {photos.length === 1 ? 'photo' : 'photos'} in the trash
           {trashBytes !== undefined && `, ${humanBytes(trashBytes)} still stored`}.
-          Select frames to restore them, or to destroy them for good.
+          Select photos to restore them, or to destroy them for good.
         </p>
       )}
 
@@ -500,7 +532,7 @@ export function RollView({
 
       {stalled && (
         <p className="note" style={{ padding: '16px 24px' }}>
-          {pending} {pending === 1 ? 'frame is' : 'frames are'} still undeveloped.
+          {pending} {pending === 1 ? 'photo is' : 'photos are'} still undeveloped.
           Stopped checking. Open one to develop it again.{' '}
           <button type="button" className="btn" onClick={checkAgain}>
             Check again
@@ -566,15 +598,17 @@ export function RollView({
           onClose={() => setOpenIndex(undefined)}
           onNavigate={setOpenIndex}
           onDownload={download}
-          // Same split as the footer: throwing a frame away is an All photos
-          // action, setting a cover is a roll one. Neither view offers both,
-          // and the trash offers neither — the only thing to do to a frame in
-          // the bin is take it back out.
-          onDelete={isLibrary ? removePhoto : undefined}
+          // One action bar everywhere; the view only decides which buttons it
+          // gets. Cover and remove are roll actions; the trash offers only
+          // taking a photo back out, or destroying it.
+          onDelete={isTrash ? undefined : removePhoto}
           onSetCover={isRoll ? setCover : undefined}
+          coverPhotoId={isRoll ? folder.coverPhotoId : undefined}
+          onRemoveFromRoll={isRoll ? removeFromRoll : undefined}
           onRestore={isTrash ? restorePhoto : undefined}
+          onPurge={isTrash ? purgePhoto : undefined}
           // Not a roll action either way: it re-runs the pipeline on the
-          // photograph. Pointless on a trashed frame, which is going nowhere.
+          // photograph. Pointless on a trashed photo, which is going nowhere.
           onDevelop={isTrash ? undefined : develop}
           // Everywhere but the bin: a favourite is a property of the
           // photograph, so it is picked from whichever sheet it turns up on.

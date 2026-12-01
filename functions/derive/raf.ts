@@ -8,7 +8,7 @@ import { GetObjectCommand, type S3Client } from '@aws-sdk/client-s3';
  *   bytes 84..87   uint32 BE — offset of the embedded JPEG
  *   bytes 88..91   uint32 BE — length of the embedded JPEG
  *
- * Verified against an X-T30 III frame: a 31,962,784-byte RAF holds a 5,340,350-byte
+ * Verified against an X-T30 III photo: a 31,962,784-byte RAF holds a 5,340,350-byte
  * 4416×2944 JPEG at offset 148. Reading the header and then ranging in on just the
  * preview pulls ~5 MB instead of ~32 MB, which keeps the Lambda well inside its
  * timeout and avoids decoding the Bayer data entirely.

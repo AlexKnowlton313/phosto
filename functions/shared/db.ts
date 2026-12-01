@@ -125,7 +125,7 @@ const photoCountUpdate = (folderId: string, delta: number, extra = '') => ({
  * A folder holds pointers, not images, so this removes pointers only — the photos
  * stay in the library and in any other roll they are in.
  *
- * ponytail: serial deletes, one round trip each. A 200-frame roll is ~2s inside a
+ * ponytail: serial deletes, one round trip each. A 200-photo roll is ~2s inside a
  * 15s budget; switch to BatchWriteItem in 25s if rolls get much larger.
  */
 export async function deleteFolder(folderId: string): Promise<void> {
@@ -183,7 +183,7 @@ export async function getAnyPhoto(photoId: string): Promise<Photo | null> {
 /**
  * A live photograph. Null when it is missing **or in the trash**, because every
  * caller here wants the same answer for both: develop, download, attach to a
- * roll and the share's own membership check are all things a trashed frame must
+ * roll and the share's own membership check are all things a trashed photo must
  * refuse, and one guard in the shared read is the whole fix.
  *
  * The two exceptions read `getAnyPhoto` deliberately: the trash routes, which
@@ -226,11 +226,11 @@ async function queryGsi1(pk: string, skPrefix?: string): Promise<unknown[]> {
 /**
  * Every photo, in no folder in particular — what "All photos" renders.
  *
- * Trashed frames keep `gsi1pk = LIB` and are filtered out here rather than moved
+ * Trashed photos keep `gsi1pk = LIB` and are filtered out here rather than moved
  * to a partition of their own, so this stays the single query it has always been
  * and `listTrash` is exactly its complement.
  *
- * ponytail: filtered after the read, so a trashed frame still costs a read unit.
+ * ponytail: filtered after the read, so a trashed photo still costs a read unit.
  * Give the trash its own `gsi1pk` if it ever holds enough for that to matter.
  */
 export const listLibrary = async () =>
@@ -290,7 +290,7 @@ async function batchGetPhotos(photoIds: string[]): Promise<Photo[]> {
  * Two round trips, because the photo does not live in the folder's partition.
  * The alternative — copying photo fields onto every
  * membership — would mean every EXIF correction from derive fanning out to each
- * roll the frame is in, which is the trade that goes wrong later.
+ * roll the photo is in, which is the trade that goes wrong later.
  *
  * A membership whose photo has been deleted returns nothing from the BatchGet and
  * simply drops out; `deletePhoto` unpicks memberships first, so that is a
@@ -308,7 +308,7 @@ export async function listPhotos(folderId: string): Promise<Photo[]> {
  *
  * The condition is the whole point. UpdateItem *upserts*, and every caller here
  * holds an item it read earlier: derive reads the photo, then spends seconds
- * decoding a RAF. Delete the frame in that window and an unguarded update
+ * decoding a RAF. Delete the photo in that window and an unguarded update
  * recreates the row from its key plus the patch — no `photoId`, no `basename`.
  * `listLibrary` returns it because the gsi1 projection still matches, and the grid
  * renders `/f/undefined/thumb.webp`. `updateFolder` has always carried this; the
@@ -346,7 +346,7 @@ export async function updatePhoto(
  * `REMOVE` on the way out for the same reason `restorePhoto` uses one: absence
  * is the whole encoding, and a `favoritedAt: ''` left behind would be a value
  * every reader has to know to disbelieve. Guarded like every other update here,
- * so a heart pressed on a frame that has just been destroyed cannot recreate
+ * so a heart pressed on a photo that has just been destroyed cannot recreate
  * the row from its key.
  */
 export async function setFavorite(photoId: string, on: boolean): Promise<void> {
@@ -440,7 +440,7 @@ export async function attachPhoto(
  *
  * Never touches the photo or its bytes, which is why it needs no S3 work, no
  * ordering rule and no batch cap. The cover is dropped in the same transaction
- * when it named this frame, or
+ * when it named this photo, or
  * the roll card goes on advertising a photo it no longer contains.
  */
 export async function detachPhoto(folder: Folder, photoId: string): Promise<boolean> {
@@ -477,7 +477,7 @@ export async function detachPhoto(folder: Folder, photoId: string): Promise<bool
  *
  * Shared by trashing and destroying, which differ only in what becomes of the
  * record afterwards. Memberships lead in both cases so that no folder is left
- * listing a frame it can no longer show — `listPhotos` would BatchGet a hole.
+ * listing a photo it can no longer show — `listPhotos` would BatchGet a hole.
  * Each detach is its own transaction because they span different folders and
  * DynamoDB caps a transaction at 100 items; a photo in a handful of rolls makes
  * this a handful of round trips.
@@ -495,7 +495,7 @@ async function unpickMemberships(photoId: string): Promise<string[]> {
  * Puts a photograph in the trash.
  *
  * Nothing is destroyed and no byte moves: this unpicks the memberships, so roll
- * counts stay honest and no share can list the frame, and marks the record so
+ * counts stay honest and no share can list the photo, and marks the record so
  * `listLibrary` stops returning it. `wasIn` is the receipt that lets Restore put
  * it back where it was.
  *
@@ -512,7 +512,7 @@ export async function trashPhoto(photoId: string): Promise<boolean> {
  *
  * `REMOVE`, not a patch: `setExpression` only ever SETs, and `deletedAt: ''`
  * would leave a field every read still has to reason about. The attach comes
- * after the clear so that nothing can put a still-trashed frame in a roll, and a
+ * after the clear so that nothing can put a still-trashed photo in a roll, and a
  * roll deleted since simply drops out — `attachPhoto` would throw on it, where
  * losing one destination is not worth failing the whole restore over.
  */

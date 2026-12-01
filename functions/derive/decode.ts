@@ -5,7 +5,7 @@ import sharp from 'sharp';
  *
  * sharp's prebuilt binaries do not ship libheif, so `sharp(heicBuffer)` fails on
  * Lambda. libheif-js is the same library compiled to wasm — slower, but it needs no
- * native build and the volume here is a handful of frames per upload batch.
+ * native build and the volume here is a handful of photos per upload batch.
  *
  * The import is dynamic so the far more common JPEG path never pays the cost of
  * instantiating the wasm module.

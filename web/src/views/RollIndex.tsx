@@ -4,7 +4,7 @@ import { useDialog } from '../components/Dialog';
 import { AdminNav } from '../components/AdminNav';
 import { useUpload } from '../components/useUpload';
 
-/** Frames at which a roll's tile doubles on the index. */
+/** Photos at which a roll's tile doubles on the index. */
 const BIG_ROLL = 100;
 
 interface Tile {
@@ -115,7 +115,7 @@ export function RollIndex({ api, onSignOut, folders, onFolderCreated, loadError 
     return () => observer.disconnect();
   }, []);
   // The New album tile is never big. A roll is as big as it is long: a shoot
-  // of a hundred frames or more asks for a 2x2 tile.
+  // of a hundred photos or more asks for a 2x2 tile.
   const tiles = cols
     ? packTiles([false, ...(folders ?? []).map((f) => f.photoCount >= BIG_ROLL)], cols)
     : [];
@@ -214,7 +214,7 @@ export function RollIndex({ api, onSignOut, folders, onFolderCreated, loadError 
             <div className="roll-text">
               <div className="roll-name">{folder.name}</div>
               <div className="roll-meta">
-                {folder.photoCount} {folder.photoCount === 1 ? 'frame' : 'frames'}
+                {folder.photoCount} {folder.photoCount === 1 ? 'photo' : 'photos'}
               </div>
             </div>
           </button>

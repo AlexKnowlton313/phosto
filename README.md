@@ -11,7 +11,7 @@ only interesting to about three people.
   the homepage, which are minted per object per visit rather than made public
 - RAWs sit in a separate prefix that share links structurally cannot reach
 
-The homepage is a wall of favourites — the frames marked with a heart, from any
+The homepage is a wall of favourites — the photos marked with a heart, from any
 roll — shown to anyone who visits, uncaptioned and unclickable. Signing in is a
 link at the foot of it.
 
@@ -77,12 +77,12 @@ aws cognito-idp admin-create-user --user-pool-id <POOL_ID> --username you@exampl
 ## Importing photos
 
 Uploads happen in the admin UI, from the roll index — **Add photos**. JPEG and RAW
-files with a matching basename (`XT300024.JPG` + `.RAF`) become one frame. Drop a
+files with a matching basename (`XT300024.JPG` + `.RAF`) become one photo. Drop a
 whole card on it: the client batches the selection to fit the upload route, warns
-if the filenames are already in the library, and offers to file the frames into a
+if the filenames are already in the library, and offers to file the photos into a
 roll when they land. Declining leaves them in the library and in no roll — file
 them later from **All photos** with *Add to roll*, which can file them into a roll
-that does not exist yet. Frames are picked with the checkmark on a cell —
+that does not exist yet. Photos are picked with the checkmark on a cell —
 shift-click extends from the last one, and *Select all* takes the whole sheet.
 
 **All photos** filters by filename, camera, month, RAW and — the one that matters

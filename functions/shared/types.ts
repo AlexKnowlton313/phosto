@@ -6,7 +6,7 @@ export interface Folder {
   photoCount: number;
   coverPhotoId?: string;
   /**
-   * Which end of the roll frame 01 is. Absent means 'newest', which is what every
+   * Which end of the roll photo 01 is. Absent means 'newest', which is what every
    * roll created before this field did. A property of the sort callers already do
    * after reading — no key moves, and membership sort keys are untouched.
    */
@@ -24,7 +24,7 @@ export interface Folder {
  * A photograph, owned by nobody.
  *
  * There is no `folderId` here and none in any key it names. A photo is a row in
- * one library; a folder is a set of pointers at rows. That is what lets one frame
+ * one library; a folder is a set of pointers at rows. That is what lets one photo
  * appear in several rolls, and it is why deleting a roll cannot destroy an
  * image — nothing lives *inside* a folder to be taken down with it.
  */
@@ -48,7 +48,7 @@ export interface Photo {
    *
    * Not a tombstone: every byte the photograph owns is still in the bucket and
    * still where it was, because a trash whose bytes are gone is a list of
-   * filenames. What the flag actually does is take the frame out of
+   * filenames. What the flag actually does is take the photo out of
    * `listLibrary` — the memberships are unpicked separately, so no roll counts
    * it and no share can list it.
    */
@@ -80,7 +80,7 @@ export interface Photo {
 
 /**
  * One photo's presence in one folder. The only thing that ties the two together,
- * and cheap enough that a frame can be in as many rolls as you like.
+ * and cheap enough that a photo can be in as many rolls as you like.
  *
  * `uploadedAt` is carried so the item can sort itself in `gsi1` without a lookup
  * back at the photo, and it is `uploadedAt` rather than `takenAt` because derive

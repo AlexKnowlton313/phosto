@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { PhotoView } from '../api';
 import { modalOpen } from './Dialog';
 
@@ -13,13 +13,54 @@ const UNZOOMED: View = { scale: 1, x: 0, y: 0 };
  * updater this was not a function of its argument at all — it read the DOM, and
  * an updater React may call more than once, whenever it likes, has to be pure.
  * Nothing renders off the zoom either, so it was never data: it is a paint, and
- * as one it also stops a wheel gesture re-rendering the frame at 60Hz.
+ * as one it also stops a wheel gesture re-rendering the photo at 60Hz.
  */
 const paint = (img: HTMLImageElement | null, v: View) => {
   if (!img) return;
   img.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.scale})`;
   img.style.cursor = v.scale > 1 ? 'grab' : '';
 };
+
+const HEART = 'M8 14 1.9 8.1A3.6 3.6 0 0 1 8 3.6a3.6 3.6 0 0 1 6.1 4.5Z';
+const DOWNLOAD = 'M8 1.5v8.5M4.5 6.5 8 10l3.5-3.5M2 11.5v3h12v-3';
+const BIN = 'M1.5 4h13M6 4V1.5h4V4M3 4l1 10.5h8L13 4';
+
+/**
+ * One square in the action bar: an icon, named by its label (which is also the
+ * tooltip), and a filled shape when `pressed`. Paths that should stay outlined
+ * say `fill="none"` themselves.
+ */
+function Act({
+  label,
+  text,
+  pressed,
+  danger,
+  onClick,
+  children,
+}: {
+  label: string;
+  text?: string;
+  pressed?: boolean;
+  danger?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={danger ? 'lightbox-act act-danger' : 'lightbox-act'}
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+      onClick={onClick}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        {children}
+      </svg>
+      {text && <span aria-hidden="true">{text}</span>}
+    </button>
+  );
+}
 
 interface Props {
   photos: PhotoView[];
@@ -29,17 +70,23 @@ interface Props {
   onDownload: (photo: PhotoView, kind: 'original' | 'raw') => void;
   /** Only supplied in the admin view; viewers never see a delete control. */
   onDelete?: (photo: PhotoView) => void;
-  /** Trash only, and the one thing worth offering on a frame in the bin. */
+  /** Trash only, and the one thing worth offering on a photo in the bin. */
   onRestore?: (photo: PhotoView) => void;
   /** Admin only, same as onDelete. Absent in the library, which is not a roll. */
   onSetCover?: (photo: PhotoView) => void;
-  /** Admin only. Offered on an undeveloped frame — a viewer never sees one. */
+  /** The roll's current cover, so its button can read as set. */
+  coverPhotoId?: string;
+  /** Album only: takes the photo out of this roll and nothing else. */
+  onRemoveFromRoll?: (photo: PhotoView) => void;
+  /** Trash only: the irreversible one. */
+  onPurge?: (photo: PhotoView) => void;
+  /** Admin only. Offered on an undeveloped photo — a viewer never sees one. */
   onDevelop?: (photo: PhotoView) => void;
-  /** Admin only. Absent in the trash, where a heart on a frame in the bin would
+  /** Admin only. Absent in the trash, where a heart on a photo in the bin would
    * put it on a homepage it is not on. */
   onToggleFavorite?: (photo: PhotoView) => void;
   /**
-   * The rolls this frame is in, by name. Admin All-photos only: a share viewer
+   * The rolls this photo is in, by name. Admin All-photos only: a share viewer
    * has no rolls, and inside a roll the answer is the roll you are already in.
    * Absent means "don't say"; an empty array means "in no roll", which is the
    * whole reason this is here.
@@ -56,6 +103,9 @@ export function Lightbox({
   onDelete,
   onRestore,
   onSetCover,
+  coverPhotoId,
+  onRemoveFromRoll,
+  onPurge,
   onDevelop,
   onToggleFavorite,
   rollsOf,
@@ -67,7 +117,7 @@ export function Lightbox({
   /** Current zoom, as a transform on the img: `translate(x, y) scale(scale)`. */
   const view = useRef<View>(UNZOOMED);
 
-  // A new frame arrives in the same <img>, so the transform outlives its
+  // A new photo arrives in the same <img>, so the transform outlives its
   // subject unless it is cleared here.
   useEffect(() => {
     view.current = UNZOOMED;
@@ -110,11 +160,15 @@ export function Lightbox({
   }, [onClose]);
 
   // The overlay covers the sheet but does not stop it scrolling underneath.
+  // Locked on <html>, not <body>: html carries overflow-x: clip, so a hidden
+  // body becomes its own scroller and the page snaps to the top, and the
+  // sheet comes back there on close instead of where it was opened.
   useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = previous;
+      root.style.overflow = previous;
     };
   }, []);
 
@@ -125,7 +179,7 @@ export function Lightbox({
     const node = stage.current;
     if (!node) return;
 
-    // Keep the frame covering the stage: pan no further than the overhang the
+    // Keep the photo covering the stage: pan no further than the overhang the
     // zoom actually created, and centre whichever axis has none. offsetWidth is
     // the layout size, unlike getBoundingClientRect, which already has the
     // transform we are computing baked in.
@@ -259,6 +313,16 @@ export function Lightbox({
 
   return (
     <dialog className="lightbox" aria-label={photo.basename} ref={dialog} tabIndex={-1}>
+      {/* close() rather than onClose(), so every way out of here — button,
+          Esc, backdrop — leaves through the same `close` event. */}
+      <button
+        type="button"
+        className="nav-link nav-sub lightbox-close"
+        onClick={() => dialog.current?.close()}
+      >
+        Close
+      </button>
+
       <div className="lightbox-stage" ref={stage}>
         <img
           src={photo.urls.large}
@@ -273,7 +337,7 @@ export function Lightbox({
             type="button"
             className="lightbox-nav prev"
             onClick={() => onNavigate(index - 1)}
-            aria-label="Previous frame"
+            aria-label="Previous photo"
           >
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <path d="M13 3 6 10l7 7" fill="none" stroke="currentColor" strokeWidth="3" />
@@ -285,13 +349,84 @@ export function Lightbox({
             type="button"
             className="lightbox-nav next"
             onClick={() => onNavigate(index + 1)}
-            aria-label="Next frame"
+            aria-label="Next photo"
           >
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <path d="m7 3 7 7-7 7" fill="none" stroke="currentColor" strokeWidth="3" />
             </svg>
           </button>
         )}
+
+        {/* One bar for every view: each action shows where it applies and the
+            rest are simply absent, so a button is always in the same order. */}
+        <div className="lightbox-actions" role="toolbar" aria-label="Photo actions">
+          {/* Reads as its state: a filled heart is what the sheet shows.
+              Undeveloped photos have no thumbnail for the homepage to hang. */}
+          {onToggleFavorite && photo.ready && (
+            <Act
+              label={photo.favoritedAt ? 'Remove from favorites (F)' : 'Add to favorites (F)'}
+              pressed={Boolean(photo.favoritedAt)}
+              onClick={() => onToggleFavorite(photo)}
+            >
+              <path d={HEART} />
+            </Act>
+          )}
+          {/* A photo with no derivative has no thumb.webp to use as a cover.
+              Pressing the set one does nothing: a roll always has a cover once
+              it has had one, and the API has no "none". */}
+          {onSetCover && photo.ready && (
+            <Act
+              label={photo.photoId === coverPhotoId ? 'Album cover' : 'Set as album cover'}
+              pressed={photo.photoId === coverPhotoId}
+              onClick={() => photo.photoId !== coverPhotoId && onSetCover(photo)}
+            >
+              <rect x="1.5" y="2.5" width="13" height="11" fill="none" />
+              <path d="M2 13 6.5 7l3 4 2-2.5 3 4.5Z" />
+            </Act>
+          )}
+          {photo.canDownload && (
+            <Act label="Download JPEG" text="JPG" onClick={() => onDownload(photo, 'original')}>
+              <path d={DOWNLOAD} fill="none" />
+            </Act>
+          )}
+          {/* The API zeroes hasRaw on a share, so only the owner ever sees this. */}
+          {photo.hasRaw && (
+            <Act label="Download RAW" text="RAW" onClick={() => onDownload(photo, 'raw')}>
+              <path d={DOWNLOAD} fill="none" />
+            </Act>
+          )}
+          {/* Nothing to look at on an undeveloped photo — this is the one thing
+              worth offering on it. */}
+          {onDevelop && !photo.ready && (
+            <Act label="Develop again" onClick={() => onDevelop(photo)}>
+              <path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1M12 1v3.5H8.5" fill="none" />
+            </Act>
+          )}
+          {onRestore && (
+            <Act label="Restore" onClick={() => onRestore(photo)}>
+              <path d="M5 1.5 1.5 5 5 8.5M1.5 5H10a4.5 4.5 0 0 1 0 9H6" fill="none" />
+            </Act>
+          )}
+          {onRemoveFromRoll && (
+            <Act label="Remove from album" onClick={() => onRemoveFromRoll(photo)}>
+              <rect x="1.5" y="2.5" width="13" height="11" fill="none" />
+              <path d="M5 8h6" fill="none" />
+            </Act>
+          )}
+          {/* Not red and not "Delete": this moves the photo to the trash with
+              every byte intact. Destroying one is a Trash action. */}
+          {onDelete && (
+            <Act label="Move to trash" onClick={() => onDelete(photo)}>
+              <path d={BIN} fill="none" />
+            </Act>
+          )}
+          {onPurge && (
+            <Act label="Destroy permanently" danger onClick={() => onPurge(photo)}>
+              <path d={BIN} fill="none" />
+              <path d="M6.5 7.5 9.5 11M9.5 7.5 6.5 11" fill="none" />
+            </Act>
+          )}
+        </div>
       </div>
 
       <div className="lightbox-bar">
@@ -307,7 +442,7 @@ export function Lightbox({
               ))}
             </div>
           )}
-          {/* Plain muted text: being unfiled is a fact about the frame, not a
+          {/* Plain muted text: being unfiled is a fact about the photo, not a
               warning. */}
           {rolls && (
             <div className="exif">
@@ -315,67 +450,6 @@ export function Lightbox({
             </div>
           )}
         </div>
-
-        <div className="spacer" />
-
-        {photo.canDownload && (
-          <button type="button" className="btn" onClick={() => onDownload(photo, 'original')}>
-            Download JPEG
-          </button>
-        )}
-        {/* The API zeroes hasRaw on a share, so only the owner ever sees this. */}
-        {photo.hasRaw && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => onDownload(photo, 'raw')}
-          >
-            Download RAW
-          </button>
-        )}
-        {/* Nothing to look at on an undeveloped frame — this is the one thing
-            worth offering on it. */}
-        {onDevelop && !photo.ready && (
-          <button type="button" className="btn" onClick={() => onDevelop(photo)}>
-            Develop again
-          </button>
-        )}
-        {/* Reads as its state, not as the action: a filled heart is what the
-            sheet shows, so the button has to match what pressing it produced.
-            Undeveloped frames have no thumbnail for the homepage to hang. */}
-        {onToggleFavorite && photo.ready && (
-          <button
-            type="button"
-            className="btn btn-fav"
-            aria-pressed={Boolean(photo.favoritedAt)}
-            onClick={() => onToggleFavorite(photo)}
-          >
-            {photo.favoritedAt ? 'Favorite' : 'Add to favorites'}
-          </button>
-        )}
-        {/* A photo with no derivative has no thumb.webp to use as a cover. */}
-        {onSetCover && photo.ready && (
-          <button type="button" className="btn" onClick={() => onSetCover(photo)}>
-            Set as cover
-          </button>
-        )}
-        {onRestore && (
-          <button type="button" className="btn" onClick={() => onRestore(photo)}>
-            Restore
-          </button>
-        )}
-        {/* Not red and not "Delete": this moves the frame to the trash with
-            every byte intact. Destroying one is a Trash action. */}
-        {onDelete && (
-          <button type="button" className="btn" onClick={() => onDelete(photo)}>
-            Move to trash
-          </button>
-        )}
-        {/* close() rather than onClose(), so every way out of here — button,
-            Esc, backdrop — leaves through the same `close` event. */}
-        <button type="button" className="btn" onClick={() => dialog.current?.close()}>
-          Close
-        </button>
       </div>
     </dialog>
   );

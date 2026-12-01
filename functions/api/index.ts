@@ -114,7 +114,7 @@ interface Presentation {
    * Whether derivative URLs need signing.
    *
    * The admin holds a cookie covering the whole `f/*` prefix, so its URLs stay
-   * relative and cost nothing — signing a 200-frame grid on every page load would
+   * relative and cost nothing — signing a 200-photo grid on every page load would
    * be ~400 RSA operations for a credential the browser already has. A share
    * holds no cookie at all: photos are not under a folder prefix, so there
    * is no wildcard that names exactly this roll and each object is granted on its
@@ -130,7 +130,7 @@ interface Presentation {
 async function presentPhoto(photo: Photo, opts: Presentation) {
   const names = Object.keys(DERIVATIVE_SIZES) as (keyof typeof DERIVATIVE_SIZES)[];
 
-  // ponytail: signs thumb+large per photo, ~540ms for a 200-frame roll on a 1-vCPU
+  // ponytail: signs thumb+large per photo, ~540ms for a 200-photo roll on a 1-vCPU
   // Lambda. Sign `large` on demand if that ever shows — at the cost of one Lambda
   // invocation per lightbox open, where this is one per share.
   const urls = Object.fromEntries(
@@ -146,13 +146,13 @@ async function presentPhoto(photo: Photo, opts: Presentation) {
     photoId: photo.photoId,
     basename: photo.basename,
     takenAt: photo.takenAt,
-    // How long a frame has been waiting, which is the only way to tell "still
+    // How long a photo has been waiting, which is the only way to tell "still
     // developing" from "never will". Not a capability like the keys below, so it
-    // is not behind a permission — and a share only ever lists developed frames.
+    // is not behind a permission — and a share only ever lists developed photos.
     uploadedAt: photo.uploadedAt,
-    // Only ever set on a frame in the trash, and undefined drops out of the JSON
+    // Only ever set on a photo in the trash, and undefined drops out of the JSON
     // — so every other payload is unchanged and the trash sheet can say how long
-    // a frame has been waiting to be emptied.
+    // a photo has been waiting to be emptied.
     deletedAt: photo.deletedAt,
     ready: Boolean(photo.derivedAt),
     hasRaw: opts.allowRaw && photo.hasRaw,
@@ -184,7 +184,7 @@ const asAdmin = (photos: Photo[]) =>
  *
  * No `presentPhoto` on purpose: no basename, EXIF, RAW flag or download route
  * to leak — the payload is exactly the pictures. `thumb` and `large` both,
- * because the wall prints some frames at twice the size and a 400px thumb
+ * because the wall prints some photos at twice the size and a 400px thumb
  * upscaled to fill one reads soft. Each URL is a capability for one object,
  * good for SHARE_TTL, which is the same grant a share viewer gets.
  *
@@ -212,8 +212,8 @@ async function listFavorites() {
 }
 
 /**
- * Hearts a frame, or unhearts it. `getPhoto` rather than `getAnyPhoto`, so a
- * frame in the bin refuses like it refuses every other action.
+ * Hearts a photo, or unhearts it. `getPhoto` rather than `getAnyPhoto`, so a
+ * photo in the bin refuses like it refuses every other action.
  */
 async function setFavorite(photoId: string, on: boolean) {
   if (!(await db.getPhoto(photoId))) throw new HttpError(404, 'Photo not found');
@@ -253,7 +253,7 @@ interface UploadRequestFile {
  * whole reason uploads are requested as a batch instead of one file at a time.
  *
  * Uploads land in the library and in no roll: a photo is owned by nobody, so
- * there is no folder in this path and no membership written. Filing a frame is
+ * there is no folder in this path and no membership written. Filing a photo is
  * `PUT /api/folders/<id>/photos`, afterwards and separately.
  */
 async function createUploads(event: APIGatewayProxyEventV2) {
@@ -273,7 +273,7 @@ async function createUploads(event: APIGatewayProxyEventV2) {
 
   const now = new Date().toISOString();
   const uploads: Array<{ filename: string; url: string; photoId: string }> = [];
-  // Frames that are knowably preview-less before a byte moves: a RAW with no
+  // Photos that are knowably preview-less before a byte moves: a RAW with no
   // JPEG sibling, in a format derive has no extractor for. Reported so the UI can
   // say so at upload time instead of leaving them at DEVELOPING forever.
   const noPreview: string[] = [];
@@ -347,7 +347,7 @@ async function redevelop(photoId: string) {
   if (!photo) throw new HttpError(404, 'Photo not found');
 
   // The same source derive would pick: the JPEG whenever there is one, and the
-  // RAW only for a RAW-only frame — derive skips the RAW pass otherwise.
+  // RAW only for a RAW-only photo — derive skips the RAW pass otherwise.
   const key = photo.originalExt
     ? originalKey(photoId, photo.originalExt)
     : photo.rawExt
@@ -398,7 +398,7 @@ const photoObjectKeys = (photo: Photo) => [
  *
  * Two things every caller would otherwise have to get right.
  * `DeleteObjects` reports per-key failures in the *response* rather than by
- * throwing, so an unchecked partial delete returns success on a frame that is
+ * throwing, so an unchecked partial delete returns success on a photo that is
  * still fully readable. And derivatives carry `immutable, max-age=1y`, so
  * removing the object at the origin does not stop a POP serving the copy it
  * already has to anyone holding a still-valid signed URL for it.
@@ -442,15 +442,15 @@ async function deleteObjects(keys: string[]) {
  * as an actual contact sheet instead of a list of filenames.
  *
  * The price, and it is the whole price: a signed derivative URL minted before
- * the frame was trashed keeps resolving until it expires (`SHARE_TTL`, 12h),
+ * the photo was trashed keeps resolving until it expires (`SHARE_TTL`, 12h),
  * where destroying the photograph outright 404s it at once. Only a viewer who
  * already had the share open holds one — the share itself stops listing the
- * frame the moment its membership is unpicked, and `shareDownload` re-checks
+ * photo the moment its membership is unpicked, and `shareDownload` re-checks
  * membership per request, so no *new* URL can be minted for it. Emptying the
  * trash is the sweep that does 404, and it is `purgePhoto` below.
  *
  * `db.trashPhoto` unpicks the memberships first, decrementing each roll's count
- * and dropping any cover that named this frame, so nothing is left listing it.
+ * and dropping any cover that named this photo, so nothing is left listing it.
  */
 async function trashPhoto(photoId: string) {
   const photo = await db.getPhoto(photoId);
@@ -480,7 +480,7 @@ async function trashedPhoto(photoId: string): Promise<Photo> {
 }
 
 /**
- * Takes a frame back out of the trash, into the library and into whichever of
+ * Takes a photo back out of the trash, into the library and into whichever of
  * its old rolls still exist.
  *
  * No S3 call and no invalidation. The derivatives were never removed, so there
@@ -500,7 +500,7 @@ async function restorePhoto(photoId: string) {
  * it can only reach one that has already been thrown away.
  *
  * `deleteObjects` with its `Errors` check and its collapsed `/f/<photo>/*`
- * invalidation, then the row. No cover check: the memberships went when the frame was trashed, which is also why
+ * invalidation, then the row. No cover check: the memberships went when the photo was trashed, which is also why
  * `db.deletePhoto` finds none left to unpick.
  */
 async function purgePhoto(photoId: string) {
@@ -518,7 +518,7 @@ async function purgePhoto(photoId: string) {
  * "what did I just delete", not "what was this roll".
  *
  * Presented with no download permissions at all. The bytes are still there and
- * a URL would work, but a frame in the trash is not a frame you download; that
+ * a URL would work, but a photo in the trash is not a photo you download; that
  * is the same answer `getPhoto` gives the download route. Derivatives stay
  * relative and unsigned like any admin payload, so the sheet renders normally.
  */
@@ -533,7 +533,7 @@ async function listTrash() {
       ),
     ),
     // What the bin is costing, so it is a number on the screen rather than a
-    // line item found later. Derivatives are ~0.3MB a frame and left out: these
+    // line item found later. Derivatives are ~0.3MB a photo and left out: these
     // two are the sizes the record actually holds.
     bytes: photos.reduce((n, p) => n + (p.originalBytes ?? 0) + (p.rawBytes ?? 0), 0),
   });
@@ -544,7 +544,7 @@ async function listTrash() {
  * work at all, so there is no ordering rule and no batch cap — the photo never
  * moves, only the pointers at it.
  *
- * Whole batch, one report: a 404 on frame 12 would hide the thirty that worked.
+ * Whole batch, one report: a 404 on photo 12 would hide the thirty that worked.
  * `already` counts the no-ops so the client can say "3 were already in this roll"
  * rather than claim it added them.
  */
@@ -585,7 +585,7 @@ async function setMembership(
 }
 
 /**
- * How many of these frames each roll already holds, so "Add to roll…" can say
+ * How many of these photos each roll already holds, so "Add to roll…" can say
  * so before the click rather than reporting it afterwards. Re-adding is a
  * harmless no-op — `attachPhoto`'s condition refuses the duplicate and the
  * count is bumped in the same transaction, so nothing drifts — but a picker
@@ -603,7 +603,7 @@ async function photoMemberships(event: APIGatewayProxyEventV2) {
   }
 
   const counts: Record<string, number> = {};
-  // ponytail: serial, one query per frame. 200 frames is ~1s inside a 15s
+  // ponytail: serial, one query per photo. 200 photos is ~1s inside a 15s
   // budget; chunk with Promise.all if the cap ever rises.
   for (const photoId of new Set(photoIds)) {
     for (const { folderId } of await db.listPhotoMemberships(photoId)) {
@@ -615,9 +615,9 @@ async function photoMemberships(event: APIGatewayProxyEventV2) {
 }
 
 /**
- * Which rolls every photo is in, keyed by photo id. A frame in no roll is simply
+ * Which rolls every photo is in, keyed by photo id. A photo in no roll is simply
  * absent, and that absence is the only way to ask the question the data model
- * creates: which frames are unfiled.
+ * creates: which photos are unfiled.
  *
  * The library payload cannot carry this. Membership hangs off the *photo's*
  * partition under a `FOLDER#` sort key, while `listLibrary` reads the `LIB` gsi1
@@ -625,7 +625,7 @@ async function photoMemberships(event: APIGatewayProxyEventV2) {
  *
  * Fanned out over folders, not photos — N queries for N rolls. `photoMemberships`
  * above is the other axis and is the wrong one here: it would be one query per
- * frame.
+ * photo.
  *
  * ponytail: N small queries per All-photos load. The upgrade is a `folders` set
  * denormalised onto the photo record inside the attach/detach transactions —
@@ -701,19 +701,19 @@ async function openShare(token: string) {
   // Awaited, not fired and forgotten: Lambda freezes the container at response.
   await db.recordShareView(share.tokenHash);
 
-  // Undeveloped frames are left out. `photoCount` below reads off the filtered
+  // Undeveloped photos are left out. `photoCount` below reads off the filtered
   // list, which is why the share's count is right for free.
   const photos = (await db.listPhotos(share.folderId))
     .filter((p) => p.derivedAt)
     .sort(byTakenAtDesc);
 
-  // Frame 01 is the first exposure when the roll says so. Reversing the sorted
+  // Photo 01 is the first exposure when the roll says so. Reversing the sorted
   // list is the ascending sort, ties included, for one line.
   if (folder.sortOrder === 'oldest') photos.reverse();
 
   // No cookie. A photo sits under no folder prefix, so there is no wildcard that
   // names this roll and nothing else — each derivative is granted on its own.
-  // The trade: detaching a frame revokes nothing already issued. Those URLs stop
+  // The trade: detaching a photo revokes nothing already issued. Those URLs stop
   // working when they expire, not before.
   return json(200, {
     folder: { name: folder.name, photoCount: photos.length, note: folder.note },
@@ -722,8 +722,8 @@ async function openShare(token: string) {
     // keeps it so the homepage can drop the link without asking the server.
     expiresAt: share.expiresAt,
     // Shares are JPEG-only, always: RAW never leaves the owner's own view.
-    // `favoritedAt` rides along so the viewer's sheet enlarges the same frames
-    // the owner's does. Which frames are favourites is already public: they
+    // `favoritedAt` rides along so the viewer's sheet enlarges the same photos
+    // the owner's does. Which photos are favourites is already public: they
     // are the homepage.
     photos: await Promise.all(
       photos.map(async (p) => ({
@@ -961,7 +961,7 @@ const routes: Array<{
       ) {
         throw new HttpError(400, 'sortOrder must be "newest" or "oldest"');
       }
-      // `shareCover` streams the cover with no cookie at all, so a frame that is
+      // `shareCover` streams the cover with no cookie at all, so a photo that is
       // not in this roll would be published at 2400px to anyone holding its share
       // URL — through a route that only ever looks at the folder record.
       if (patch.coverPhotoId !== undefined) {
@@ -988,7 +988,7 @@ const routes: Array<{
     admin: true,
     handle: async (_e, [folderId]) => {
       // No refusal, and nothing to check: a folder holds pointers. `deleteFolder`
-      // drops them along with the roll's shares, and every frame stays in the
+      // drops them along with the roll's shares, and every photo stays in the
       // library.
       await db.deleteFolder(folderId);
       return json(204, {});
@@ -1032,7 +1032,7 @@ const routes: Array<{
   },
   {
     // Every membership at once, folder-side. What All photos filters "unfiled"
-    // on, and what tells the lightbox which rolls the open frame is in.
+    // on, and what tells the lightbox which rolls the open photo is in.
     method: 'GET',
     pattern: /^\/api\/memberships$/,
     admin: true,
@@ -1047,7 +1047,7 @@ const routes: Array<{
   },
   {
     // Trashes. Nothing here destroys a photograph — that is `DELETE
-    // /api/trash/<id>`, which only reaches a frame this route has already
+    // /api/trash/<id>`, which only reaches a photo this route has already
     // thrown away.
     method: 'DELETE',
     pattern: /^\/api\/photos\/([\w-]+)$/,

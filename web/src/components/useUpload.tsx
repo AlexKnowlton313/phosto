@@ -21,7 +21,7 @@ const stemOf = (filename: string) => filename.replace(/\.[^.]+$/, '');
  * Slices a card dump into batches the upload route will accept.
  *
  * Grouped by basename first and packed whole: a pair split across two calls
- * becomes two photographs with different ids instead of one frame with
+ * becomes two photographs with different ids instead of one photo with
  * `hasRaw`, and nothing afterwards can put them back together.
  */
 function batchFiles(files: File[]): File[][] {
@@ -47,7 +47,7 @@ interface UploadState {
 
 /**
  * The only way a photograph enters the library, offered as *Add photos* in the
- * nav of the Albums index and of Photos. Frames land in the library and in no
+ * nav of the Albums index and of Photos. Photos land in the library and in no
  * album, which is what a photo belonging to nobody means, so there is never a
  * "which album did this go to"; filing them is the dialog at the end.
  *
@@ -98,7 +98,7 @@ export function useUpload({
       title: `${clash.length} of these names are already in the library`,
       body:
         `${clash.slice(0, 3).join(', ')}${clash.length > 3 ? '…' : ''} — uploading ` +
-        'again stores a second copy of the bytes as separate frames. Only the ' +
+        'again stores a second copy of the bytes as separate photos. Only the ' +
         'filenames are compared, so two cards can clash without being the same shot.',
       confirmLabel: 'Upload anyway',
     });
@@ -107,18 +107,18 @@ export function useUpload({
   /**
    * The ids are in hand the moment the uploads are issued, so filing is one
    * dialog rather than a trip through All photos. Cancel is a first-class
-   * answer: the frames are in the library either way.
+   * answer: the photos are in the library either way.
    */
   const fileFrames = async (photoIds: string[]): Promise<boolean> => {
     const choice = await choose({
-      title: `${photoIds.length} frame(s) uploaded. Add them to an album?`,
+      title: `${photoIds.length} photo(s) uploaded. Add them to an album?`,
       body: 'They are in the library either way — Cancel leaves them unfiled.',
       options: [
         { id: NEW_ROLL, name: 'New album…' },
         ...(folders ?? []).map((f) => ({
           id: f.folderId,
           name: f.name,
-          note: `${f.photoCount} frames`,
+          note: `${f.photoCount} photos`,
         })),
       ],
     });
@@ -153,7 +153,7 @@ export function useUpload({
       if (!(await confirmDuplicates(list))) return;
 
       // One call per 200 files, in parallel: the batches share no record and no
-      // roll counter, so nothing contends. A 512-frame card is three Lambda
+      // roll counter, so nothing contends. A 512-photo card is three Lambda
       // invocations instead of a 400 that refused the whole selection.
       const batches = await Promise.all(batchFiles(list).map((b) => api.requestUploads(b)));
       const uploads = batches.flatMap((b) => b.uploads);
@@ -197,7 +197,7 @@ export function useUpload({
 
       setUpload(undefined);
 
-      // Said here rather than left to be discovered as frames stuck at
+      // Said here rather than left to be discovered as photos stuck at
       // DEVELOPING: these are stored and downloadable, they just have no
       // preview and never will. After the upload, not before — the records and
       // presigned URLs already exist by the time the API can answer, so a
@@ -227,7 +227,7 @@ export function useUpload({
 
   const button = (
     <>
-        {/* The only upload in the app. Frames go to the library, not to an
+        {/* The only upload in the app. Photos go to the library, not to an
             album — nothing here has to answer "which one". */}
         <button
           type="button"

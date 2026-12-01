@@ -57,7 +57,7 @@ async function writeDerivatives(pipeline: sharp.Sharp, photoId: string): Promise
       const body = await pipeline
         .clone()
         // Cameras record orientation in EXIF rather than rotating pixels; without
-        // this, portrait frames come out sideways.
+        // this, portrait photos come out sideways.
         .rotate()
         .resize(size, size, { fit: 'inside', withoutEnlargement: true })
         .webp({ quality: name === 'thumb' ? 72 : 82, effort: 4 })
@@ -100,7 +100,7 @@ async function processRecord(record: S3EventRecord): Promise<void> {
 
   const { photoId, ext, isRaw } = parsed;
 
-  // `getAnyPhoto`, not `getPhoto`: a frame trashed between the upload and this
+  // `getAnyPhoto`, not `getPhoto`: a photo trashed between the upload and this
   // invocation keeps every byte it owns and can be restored, so it wants its
   // derivatives written like any other. The question here is only whether there
   // is still a row to attach them to.
@@ -137,13 +137,13 @@ async function processRecord(record: S3EventRecord): Promise<void> {
   await writeDerivatives(pipeline, photoId);
 
   // Decoding a HEIC or a RAF takes seconds while emptying the trash takes
-  // milliseconds, so the frame can be destroyed while this is still working on
+  // milliseconds, so the photo can be destroyed while this is still working on
   // it. The sweep that removed its objects then ran *before* these derivatives
   // were written, leaving bytes under a key no record names and nothing left
   // that could find them again. Re-read and take them back out rather than
   // strand them.
   //
-  // Row-gone, not trashed: `getAnyPhoto` again, because a trashed frame is one
+  // Row-gone, not trashed: `getAnyPhoto` again, because a trashed photo is one
   // Restore away from wanting exactly the derivatives just written.
   const current = await db.getAnyPhoto(photoId);
   if (!current) {
@@ -182,7 +182,7 @@ export const handler = async (event: S3Event): Promise<void> => {
     console.error('Record failed', (failure as PromiseRejectedResult).reason);
   }
 
-  // Throwing hands the whole batch back for retry. One bad frame should not force
+  // Throwing hands the whole batch back for retry. One bad photo should not force
   // its neighbours to be reprocessed, but a silent failure would leave a photo
   // permanently stuck without derivatives — so surface it and let Lambda retry.
   if (failures.length > 0) {

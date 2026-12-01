@@ -14,9 +14,9 @@ work on the share view.
 Test the lightbox at full derivative size (400 / 2400). A downscaled stand-in is
 what hid the `max-height` bug the landmines list names.
 
-**`RollView`'s pending-frame poll has a ceiling and must keep one** —
+**`RollView`'s pending-photo poll has a ceiling and must keep one** —
 `usePendingPoll`, `POLL_ROUNDS` × `POLL_MS`, two minutes. It re-reads the whole library each round,
-so a frame that can never develop turned an open tab into ~900 `listLibrary`
+so a photo that can never develop turned an open tab into ~900 `listLibrary`
 calls an hour. When it
 lapses the sheet says so and offers *Check again* rather than a spinner that
 lies, and `ContactSheet` flips the cell from DEVELOPING to STUCK at the same
@@ -29,7 +29,7 @@ UI behind sign-in.
 **`/` is not the sign-in form.** With no token, `App` renders `Home` —
 the favourites wall, from `GET /api/favorites`, which is signed `thumb` and
 `large` URLs and photo ids and nothing else. It deliberately does not reuse `ContactSheet`: that
-component is built around selection, frame numbers and the lightbox, none of
+component is built around selection, photo numbers and the lightbox, none of
 which exist on a page whose payload has no filenames and nothing to click. The
 sign-in form is behind a link that sets `#signin` — a hash rather than a path so
 no CloudFront behaviour or SpaRouting change is involved — and `onSignedIn`
@@ -41,7 +41,7 @@ on the form's panel both return to the wall.
 (`location.hash`, read through `useSyncExternalStore`). Everything else belongs
 to one of two views it picks between — `RollIndex` (the album tiles) or `RollView` (one contact sheet), with `SharePanel` and
 `SelectionBar` under the latter. **`RollView` is mounted per roll** —
-`key={folderId}` — so leaving a roll throws its sheet, selection, open frame and
+`key={folderId}` — so leaving a roll throws its sheet, selection, open photo and
 status line away instead of unsetting them one at a time; there is no
 folder-changed reset effect to keep in step with the state it resets.
 
@@ -60,7 +60,7 @@ say roll and folder. `RollIndex` is the Albums screen, `RollView` one album.
 **The album index grid holds albums and nothing else.** Every tile in it is a
 folder record, so every tile can carry a cover; the three pseudo-rolls are
 places in the nav instead. As tiles they would mix views of the library with
-albums, and carry no frame count, which none of them can read without a
+albums, and carry no photo count, which none of them can read without a
 library call per visit to the index. *New album* is the opposite case — in the
 grid as the **first** tile, because what it produces is a tile. First rather
 than last so its position never moves as albums accumulate.
@@ -77,7 +77,7 @@ The admin is still folder-first, and **All photos** is a pseudo-roll: `LIBRARY_I
 knows, so `Admin.tsx` synthesises a `FolderView` for it and `isLibrary` gates
 everything a real roll has and it doesn't — rename, share, cover, delete roll, and
 Remove from roll. *Add to roll* works from both. Upload is on Photos and the
-album index, never inside an album, because a frame arrives in the library and
+album index, never inside an album, because a photo arrives in the library and
 in no album. Both screens use one `useUpload` hook (`components/useUpload.tsx`),
 which returns the nav button and the status block for the screen to place; on
 Photos a declined filing re-reads the sheet and restarts the pending poll.
@@ -88,11 +88,11 @@ in `components/filters.ts`. Filename, camera, month, *has RAW* and *undeveloped*
 pure client-side passes over `photos` — the library payload already carries every
 field, so none of them costs a byte. *In no album* is the one exception and the
 reason `GET /api/memberships` exists; its checkbox stays **disabled until the
-memberships land**, because with an absent map every frame reads as unfiled and the
+memberships land**, because with an absent map every photo reads as unfiled and the
 whole library would flash up as the answer.
 
 The filtered list is `visible`, and it is what `EdgeHeader`, `ContactSheet` and
-`Lightbox` all receive — so frame numbers run one-based over what is printed on the
+`Lightbox` all receive — so photo numbers run one-based over what is printed on the
 sheet, which is how a contact sheet works. `SelectionBar` gets the **unfiltered**
 `photos` instead: a selection survives a filter change, and the bar has to resolve
 a selected id that is currently hidden. Filters live in `RollView` state and die
@@ -101,16 +101,24 @@ with it, since `RollView` is mounted per roll.
 An empty sheet has two meanings and `EmptySheet` keeps them apart: filters that
 exclude everything must not render as "No photos yet" over a full library.
 
-**Throwing a photograph away is an All photos action only.** A roll offers
-"Remove from roll"; All photos offers "Move to trash" — never both, in the
-selection bar or in the lightbox. Inside a roll "get rid of this" nearly always
-means "take it out of this roll"; from All photos there is no roll it could have
-meant instead. Neither one loses a negative now, so neither is danger red;
-both confirm, because both take a frame out of rolls it was in.
+**In the selection bar, throwing a photograph away is an All photos action
+only.** A roll's bar offers "Remove from roll"; All photos offers "Move to trash"
+— never both. Inside a roll "get rid of this" nearly always means "take it out
+of this roll"; from All photos there is no roll it could have meant instead.
+Neither one loses a negative now, so neither is danger red.
+
+**The lightbox has one action bar for every view**: a column of icon squares between
+the photograph and the next arrow, top level with the photograph, each shown only where it applies and always in the same order —
+favourite, cover, download JPG, download RAW, develop again, restore, remove
+from album, move to trash, destroy. Favourite and cover fill in when set. One
+photo at a time, so an album's lightbox offers both remove and trash side by
+side, as distinct icons; trash is everywhere but the bin, and the bin offers
+restore and destroy. Every destructive one confirms (remove, trash, destroy),
+here and in the selection bar.
 
 **Favourites is the third pseudo-roll**, and the thinnest: `FAVORITES_ID`
 (`'favorites'`), the same `listLibrary` call as All photos, narrowed on
-`favoritedAt` **in `refresh`** rather than in `visible` — so the frame count, the
+`favoritedAt` **in `refresh`** rather than in `visible` — so the photo count, the
 empty state, *Select all* and `retain` all describe the sheet and not the library
 behind it. `isRoll` excludes it along with the other two. Its selection bar
 offers *Remove from favorites* where a roll offers *Remove from roll*, on the
@@ -119,15 +127,15 @@ same rule: on this sheet "get rid of this" cannot mean throw the photograph away
 The heart is picked in the lightbox (or with **F**) and written into local state
 before the call — one boolean on one row is not worth re-reading the library to
 paint, and a failure falls back to `refresh()`. On the favourites sheet an
-unheart drops the frame out of the list and closes the lightbox, rather than
-leaving the open frame to become its neighbour.
+unheart drops the photo out of the list and closes the lightbox, rather than
+leaving the open photo to become its neighbour.
 
 The badge itself is an accent tab with an ink heart in the cell's free corner:
-the accent is the "chosen" fill, and a favourite is a chosen frame. A selected
-frame steps in off a 6px ink mat (the img's padding, so `object-fit` re-fits
+the accent is the "chosen" fill, and a favourite is a chosen photo. A selected
+photo steps in off a 6px ink mat (the img's padding, so `object-fit` re-fits
 it), and the number and heart tabs ride in with it. On a mixed sheet
 a favourite also prints at 2x2 from the `large` derivative (see the mosaic
-below); on the Favourites sheet, where every frame is one, nothing is enlarged.
+below); on the Favourites sheet, where every photo is one, nothing is enlarged.
 A share viewer gets the 2x2 and **not** the heart (`hearts={false}` in
 `Share.tsx`): the size is the owner's pick showing, the badge is the owner's
 mark.
@@ -137,7 +145,7 @@ the same terms — `TRASH_ID` (`'trash'`) is not a folder id the server knows, a
 `Admin.tsx` synthesises a `FolderView` for it. `RollView` gates on `isRoll`
 (`!isLibrary && !isTrash && !isFavorites`) for everything only a real roll has: rename, note,
 sort order, share, delete roll. The trash reads `/api/trash`, applies no
-filters, keeps its thrown-away order, and does not poll for pending frames —
+filters, keeps its thrown-away order, and does not poll for pending photos —
 nothing in the bin is developing. Its `SelectionBar` returns early with two
 buttons of its own: *Restore*, and *Destroy permanently* in danger red. That
 red is the only one in the app that can lose a photograph.
@@ -163,7 +171,7 @@ a `fit-content` size that would otherwise shrink the overlay to the image.
 once something is selected. The checkmark on a cell is the way in, *Select all* is
 in the nav's secondary row, and it takes `visible` rather than
 `photos`: it selects what is printed on the sheet. Shift-click ranges from the
-last frame toggled, and it only ever **adds** — the anchor is wherever the last
+last photo toggled, and it only ever **adds** — the anchor is wherever the last
 click landed, so a range that could also deselect would make one gesture mean two
 things. `ContactSheet` passes the sheet's ids as `order` on a shift-click only, so
 `useSelection` never has to know what is on the sheet.
@@ -201,16 +209,16 @@ the one object off the grid.
 `.mosaic`): rows are a 3:2 cell of the column width, read off the wrapper with
 `cqi`, so a `span-big` (2x2) is the same 3:2 twice the size and
 `grid-auto-flow: dense` packs it (the album index excepted, above). What decides a cell's size is always a fact
-about the frame: a hash of the id on the homepage (`wallSpans` in `Home.tsx`,
-the first frame leads and the last four stay small so the wall closes square),
+about the photo: a hash of the id on the homepage (`wallSpans` in `Home.tsx`,
+the first photo leads and the last four stay small so the wall closes square),
 `photoCount >= BIG_ROLL` on the album index, and the favourite flag on a
 sheet, the admin's and a share viewer's alike. Dense
-packing means a big cell can sit a frame or two out of numeric order; the
-frame numbers are printed, so the sheet still reads. The gutters between
+packing means a big cell can sit a cell or two out of numeric order; the
+photo numbers are printed, so the sheet still reads. The gutters between
 cells are each cell's zero-blur 3px spread in `--color-rule-inverse`, a
 near-paper cut in either theme rather than an ink rule. Big
 and wide cells load `large`, small ones `thumb`: free in the admin (the cookie
-covers `f/*`), and on the homepage `/api/favorites` signs both per frame.
+covers `f/*`), and on the homepage `/api/favorites` signs both per photo.
 
 ## Imports
 

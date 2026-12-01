@@ -6,7 +6,7 @@ import { ThemeToggle } from '../components/ThemeToggle';
  * What anyone who is not signed in gets: the favourites, and no way further in.
  *
  * Deliberately not a `ContactSheet`. That component is built around selection,
- * frame numbers and the lightbox, none of which exist here — these frames are
+ * photo numbers and the lightbox, none of which exist here — these photos are
  * not clickable, carry no filename and have no download route behind them. The
  * payload is signed thumb and large URLs and photo ids, so there is nothing else to show
  * even if something wanted to.
@@ -56,7 +56,7 @@ export function Home({ onSignIn }: { onSignIn: () => void }) {
 
       {photos && photos.length > 0 && spans && (
         // alt="""" throughout: there is no filename in this payload and inventing
-        // a description per frame would be worse than announcing the wall once.
+        // a description per photo would be worse than announcing the wall once.
         <div className="mosaic-wrap">
           <div className="mosaic wall" aria-label="Selected photographs">
             {photos.map((photo, index) => (
@@ -94,13 +94,13 @@ export function Home({ onSignIn }: { onSignIn: () => void }) {
 }
 
 /**
- * How much wall each frame gets. Deterministic, so a frame keeps its size from
+ * How much wall each photo gets. Deterministic, so a photo keeps its size from
  * visit to visit and the wall only reshuffles when the favourites change. The
- * first frame always leads at 2x2; the rest are hashed off their id.
+ * first photo always leads at 2x2; the rest are hashed off their id.
  *
- * The last TAIL frames stay 1x1, so dense packing has small pieces left to
+ * The last TAIL photos stay 1x1, so dense packing has small pieces left to
  * drop into whatever holes the big ones made. Then the area is topped up to a
- * multiple of 12 cells by widening frames just ahead
+ * multiple of 12 cells by widening photos just ahead
  * of the tail, so the wall closes square at 2, 4 and 6 columns.
  *
  * ponytail: sizes ignore orientation, because the payload carries none. A

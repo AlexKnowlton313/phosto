@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## phosto
 
 Self-hosted photo gallery on AWS. One library of photographs; folders are sets of
-pointers into it, so a frame can be in several rolls or none. Unlisted share links
+pointers into it, so a photo can be in several rolls or none. Unlisted share links
 per roll, RAW files owner-only. The homepage is a wall of favourites — signed
 thumbnails, no captions, nothing clickable — and the sign-in form is a link at
 the foot of it. Live at `photos.alex-knowlton.com`, single admin,
@@ -97,7 +97,7 @@ stop a POP serving the copy it already has. Every removal goes through
 `deleteObjects()` in `functions/api/index.ts` — never a bare
 `DeleteObjectsCommand`. It does two things no caller should repeat: checks
 `Errors` in the *response*, because `DeleteObjects` reports per-key failures there
-rather than throwing and an unchecked partial delete returns success on a frame
+rather than throwing and an unchecked partial delete returns success on a photo
 that is still readable; and invalidates, collapsed to one `/f/<photo>/*` wildcard
 per photo rather than one path per key, which is what keeps a bulk delete inside
 CloudFront's free 1000 paths/month. The API holds
@@ -107,9 +107,9 @@ grant would close a CloudFormation cycle.
 
 The homepage is minted the same way, and is the third caller of `signObjectUrl`:
 `GET /api/favorites` is unauthenticated, filters `listLibrary` on `favoritedAt`,
-and returns **a signed `thumb` and `large` URL per frame and nothing else** — no
+and returns **a signed `thumb` and `large` URL per photo and nothing else** — no
 basename, no EXIF, no download route. `large` is there because the wall prints
-some frames at twice the size, and a 400px thumb upscaled to fill one reads
+some photos at twice the size, and a 400px thumb upscaled to fill one reads
 soft. It does not go through `presentPhoto` deliberately: that would bring the
 basename and EXIF with it. Same 12h `SHARE_TTL`, same capability model, same
 caveat below about a URL outliving the record.
@@ -182,12 +182,12 @@ the index.
 - **DynamoDB `UpdateItem` upserts, so `updatePhoto` carries
   `attribute_exists(pk)`.** Every caller holds an item it read earlier, and
   derive reads the photo and then spends *seconds* decoding a RAF. Delete the
-  frame in that window and an unguarded update recreates the row from its key
+  photo in that window and an unguarded update recreates the row from its key
   plus the patch: no `photoId`, no `basename`. `listLibrary` returns it because
   the gsi1 projection still matches and the grid renders
   `/f/undefined/thumb.webp`. It returns `false` instead of throwing — the record
   being gone is a race, not a failure. Derive pairs that with a re-read after
-  `writeDerivatives`: a `null` there means the frame was deleted mid-decode, and
+  `writeDerivatives`: a `null` there means the photo was deleted mid-decode, and
   the derivatives it just wrote landed *after* the sweep meant to remove them, so
   it deletes them rather than strand bytes no record names.
 - **A signed object URL is a capability that outlives the record it came from.**
@@ -199,14 +199,14 @@ the index.
 - **`presentPhoto` is async and signs per object.** Calling it in a `.map()`
   without `Promise.all` yields an array of promises that `JSON.stringify` renders
   as `[{},{}]` — a 200 with an empty-looking payload rather than an error.
-- **`db.getPhoto` hides trashed frames; `db.getAnyPhoto` does not.** Reach for
+- **`db.getPhoto` hides trashed photos; `db.getAnyPhoto` does not.** Reach for
   `getPhoto` in anything that acts on a photograph — develop, download, attach
-  to a roll, a share's membership check — because a trashed frame has to refuse
+  to a roll, a share's membership check — because a trashed photo has to refuse
   all of them and one guard in the shared read is the whole fix. `getAnyPhoto`
-  exists for exactly two callers and picking it by accident is how a frame in
+  exists for exactly two callers and picking it by accident is how a photo in
   the bin becomes downloadable again: the trash routes, which act *on* a trashed
   record, and derive, which asks the narrower question "is there still a row to
-  attach these derivatives to" — a frame trashed mid-decode keeps its bytes and
+  attach these derivatives to" — a photo trashed mid-decode keeps its bytes and
   wants its derivatives written, where a *purged* one must have them swept.
 
 ## Data model
@@ -221,7 +221,7 @@ One DynamoDB table, reached only through `functions/shared/db.ts`:
 | Share | `SHARE#<sha256>` | `META` | `FOLDER#<id>` / `SHARE#<createdAt>` |
 
 **A photo is owned by nobody.** It is a row in one library; a folder is a set of
-pointers at rows. That is what lets one frame appear in several rolls, and it is
+pointers at rows. That is what lets one photo appear in several rolls, and it is
 why deleting a folder cannot destroy an image — nothing lives *inside* one.
 
 `gsi1` is overloaded three ways: `gsi1pk = ROOT` lists every folder, `gsi1pk = LIB`
@@ -234,7 +234,7 @@ partition. `LIB` is a single partition, and the
 the photo record beside `deletedAt`, and the Favourites view is `listLibrary`
 filtered on it — no folder, no membership, no `photoCount` to keep honest. A
 "Favourites" *roll* was the obvious alternative and is wrong three ways: a
-favourited frame would read as filed to the *In no roll* filter, the roll would
+favourited photo would read as filed to the *In no roll* filter, the roll would
 be renameable, shareable and deletable (deleting it silently clears every
 heart), and each toggle would cost a transaction instead of one `UpdateItem`.
 The flag also rides along in every admin photo payload and in a share's, which
@@ -249,14 +249,14 @@ Put a short CloudFront cache on `/api/favorites` if crawlers ever make that hurt
 A trashed photo keeps `gsi1pk = LIB`: `listLibrary` and `listTrash` are the same
 query with opposite filters on `deletedAt`, so the trash costs no second
 partition and no second index. Give it its own `gsi1pk` if it ever holds enough
-frames for the wasted read units to matter.
+photos for the wasted read units to matter.
 
 Membership sort keys use `uploadedAt`, **not** `takenAt` — the derive Lambda
 corrects `takenAt` from EXIF, and a sort key cannot be updated in place. Callers
 sort by `takenAt` after reading. Listing a folder is therefore two round trips: a
 `gsi1` query for memberships, then a `BatchGetItem` for the photo records. The
 alternative — copying photo fields onto every membership — would make each EXIF
-correction fan out to every roll the frame is in.
+correction fan out to every roll the photo is in.
 
 A JPEG and a RAW sharing a basename (`XT300024.JPG` + `.RAF`) are **one** photo
 with `hasRaw: true`. That pairing is why uploads are requested as a batch. The
@@ -264,18 +264,18 @@ JPEG wins as the preview source; the RAF path only runs for RAW-only photos. The
 batch is capped at 200 files in `createUploads`; the admin UI slices to that cap
 in `batchFiles` (`components/useUpload.tsx`) and issues the slices in parallel. **A basename
 group is packed whole**, never split across two calls — a pair that straddles a
-slice becomes two photographs with different ids instead of one frame with
+slice becomes two photographs with different ids instead of one photo with
 `hasRaw`, and nothing afterwards can pair them back up.
 
 `POST /api/uploads` takes **no folder**, and it is the only way a photograph
 enters the library. The UI offers it as *Add photos* on Photos and on the album
 index, never inside an album, so there is never a "which roll did this go to";
-both run the one `useUpload` hook. Frames land with no
+both run the one `useUpload` hook. Photos land with no
 membership; filing them is `PUT /api/folders/<id>/photos`, the same route *Add to
 roll…* uses. The upload flow offers that as a dialog when the uploads finish —
 `requestUploads` already returned the ids, so filing needs no trip through All
 photos. Declining is a first-class answer and lands on *All photos*, which is
-where the frames are either way.
+where the photos are either way.
 
 Attach and detach carry **no batch cap**: each is one transaction and touches no
 S3.

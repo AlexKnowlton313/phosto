@@ -28,7 +28,7 @@ interface Props {
   reloadFolders: () => Promise<void>;
   setStatus: (message?: string) => void;
   setError: (message?: string) => void;
-  /** A frame that has just left the sheet must not stay open in the lightbox. */
+  /** A photo that has just left the sheet must not stay open in the lightbox. */
   closeLightbox: () => void;
   /**
    * Held above so the roll toolbar can grey itself out too: a batch runs for
@@ -43,7 +43,7 @@ interface Props {
 /**
  * Reports what a membership change actually did.
  *
- * `failed` frames are named rather than counted: the selection is cleared either
+ * `failed` photos are named rather than counted: the selection is cleared either
  * way, so a bare number would leave the owner unable to tell which ones to try
  * again. `already` is not an error — it is how re-adding an overlapping selection
  * behaves — but saying so beats silently reporting fewer than were selected.
@@ -62,14 +62,14 @@ const membershipNote = (
   }
   const skipped = already.length > 0 ? ` (${already.length} already there)` : '';
   const preposition = verb === 'Removed' ? 'from' : 'to';
-  return `${verb} ${changed.length} frame(s) ${preposition} ${rollName}${skipped}`;
+  return `${verb} ${changed.length} photo(s) ${preposition} ${rollName}${skipped}`;
 };
 
 /**
  * What can be done to a selection. Its own sticky bar at the foot of the sheet
  * rather than buttons in the roll toolbar: these act on the selection, not on
  * the roll. Sticky and not fixed so it reserves its own space and cannot cover
- * the last row of frames.
+ * the last row of photos.
  */
 export function SelectionBar({
   api,
@@ -108,7 +108,7 @@ export function SelectionBar({
   };
 
   /**
-   * Puts the selection into another roll. A frame can be in as many rolls as you
+   * Puts the selection into another roll. A photo can be in as many rolls as you
    * like, so this adds rather than moves — it leaves the current roll untouched,
    * and there is no destination it could fail to reach.
    *
@@ -128,8 +128,8 @@ export function SelectionBar({
       .catch(() => ({}) as Record<string, number>);
 
     const choice = await choose({
-      title: `Add ${selected.size} frame(s) to…`,
-      body: 'The frames stay where they are — a frame can be in several albums.',
+      title: `Add ${selected.size} photo(s) to…`,
+      body: 'The photos stay where they are — a photo can be in several albums.',
       options: [
         { id: NEW_ROLL, name: 'New album…' },
         ...others.map((f) => ({
@@ -172,6 +172,12 @@ export function SelectionBar({
 
   /** Takes the selection out of this roll. The photographs are untouched. */
   const removeFromRoll = async () => {
+    const ok = await confirm({
+      title: `Remove ${selected.size} photograph(s) from ${folder.name}?`,
+      body: 'They stay in your library and in any other album.',
+      confirmLabel: 'Remove',
+    });
+    if (!ok) return;
     setError(undefined);
     setBatching(true);
     try {
@@ -180,7 +186,7 @@ export function SelectionBar({
       clear();
       closeLightbox();
       await refresh();
-      // The count changed, and removing the cover frame cleared it.
+      // The count changed, and removing the cover photo cleared it.
       await reloadFolders();
     } catch (err) {
       setError((err as Error).message);
@@ -190,12 +196,12 @@ export function SelectionBar({
   };
 
   /**
-   * One call per frame, in order, reporting as it goes.
+   * One call per photo, in order, reporting as it goes.
    *
    * Sequential deliberately, and the reason is the same for all three callers
    * below: trashing a photo unpicks its memberships and restoring re-attaches
    * them, each of which is a transaction that bumps the roll's `photoCount` —
-   * so two frames from the same roll done at once contend on one item and the
+   * so two photos from the same roll done at once contend on one item and the
    * loser comes back a TransactionConflictException. Destroying rides along
    * because it is the same shape and the same wind-down.
    */
@@ -226,7 +232,7 @@ export function SelectionBar({
   };
 
   /**
-   * Throws the selection away. Reversible — the frames keep every byte and sit
+   * Throws the selection away. Reversible — the photos keep every byte and sit
    * in the trash until they are restored or destroyed — so this does not wear
    * the danger red, and the confirm is about the rolls they leave rather
    * than about losing a negative.
@@ -259,7 +265,7 @@ export function SelectionBar({
   /**
    * Destroys the photographs themselves — the only irreversible action in the
    * app. Offered from the trash and nowhere else, so nothing can reach it
-   * without having thrown the frames away first and looked at them again.
+   * without having thrown the photos away first and looked at them again.
    */
   const purgeSelected = async () => {
     const ids = [...selected];
@@ -275,7 +281,7 @@ export function SelectionBar({
     await runEach(ids, 'Destroyed', api.purgePhoto);
   };
 
-  // The trash has its own two, and shares none of the others: a frame in the
+  // The trash has its own two, and shares none of the others: a photo in the
   // bin is not downloadable, and filing one into a roll would be filing
   // something that is not in the library.
   if (isTrash) {
@@ -330,7 +336,7 @@ export function SelectionBar({
           Download RAWs
         </button>
       )}
-      {/* Adds, never moves — a frame can be in several rolls. Always offered:
+      {/* Adds, never moves — a photo can be in several rolls. Always offered:
           the picker can make the roll, so there is no "no destination" case. */}
       <button type="button" className="btn" disabled={batching} onClick={addToRoll}>
         Add to album…

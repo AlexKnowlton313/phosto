@@ -100,7 +100,7 @@ export function Share({ token }: { token: string }) {
       )}
 
       {/* Same bar as the admin sheet: it acts on the selection, so it sits at
-          the foot of the frames rather than at the top of the page. */}
+          the foot of the photos rather than at the top of the page. */}
       {selected.size > 0 && (
         <div className="toolbar toolbar-footer">
           <span className="note">{selected.size} selected</span>

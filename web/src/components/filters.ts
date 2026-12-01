@@ -50,7 +50,7 @@ export function filterPhotos(
       (!filters.camera || photo.camera === filters.camera) &&
       // The month of the stored timestamp, which is how takenAt is compared
       // everywhere else here. The edge header renders it as a *local* date, so
-      // a frame shot near midnight can print one month and match the other.
+      // a photo shot near midnight can print one month and match the other.
       (!filters.month || (photo.takenAt ?? '').startsWith(filters.month)) &&
       (!filters.hasRaw || photo.hasRaw) &&
       (!filters.undeveloped || !photo.ready) &&
@@ -59,7 +59,7 @@ export function filterPhotos(
 }
 
 /**
- * The rolls one frame is in, by name. A folder id with no matching roll falls
+ * The rolls one photo is in, by name. A folder id with no matching roll falls
  * back to the id rather than vanishing — the roll list and the memberships are
  * two reads and can disagree for a moment after a delete.
  */

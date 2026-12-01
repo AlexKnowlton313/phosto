@@ -22,11 +22,11 @@ only place `hasRaw` is ever true and the only place a Download RAW button appear
 
 `GET /api/favorites` is the exception to `presentPhoto` and the only
 unauthenticated route that reads the library rather than one share's worth of it.
-It returns `{ photoId, thumb }` per frame — a signed thumbnail and nothing else,
-because the homepage's frames are not clickable, so there is no `large` worth
+It returns `{ photoId, thumb }` per photo — a signed thumbnail and nothing else,
+because the homepage's photos are not clickable, so there is no `large` worth
 signing and no basename, EXIF or download route worth sending. Favouriting is
 `POST`/`DELETE /api/photos/<id>/favorite`, which is `db.getPhoto` (so a trashed
-frame refuses) and one guarded `UpdateItem` — `SET` on the way in, `REMOVE` on
+photo refuses) and one guarded `UpdateItem` — `SET` on the way in, `REMOVE` on
 the way out, because absence is the encoding.
 
 Two credential types come out of this Lambda and they are not interchangeable: one
@@ -40,29 +40,29 @@ Routes that take a photo do **not** take a folder: a photo belongs to no folder,
 route — `PUT` attaches, `DELETE` detaches, and neither destroys anything.
 `DELETE /api/photos/<id>` **trashes**: it unpicks every membership and marks the
 record, and touches S3 not at all. `DELETE /api/trash/<id>` is the only route in
-the API that can lose a photograph, and it only reaches a frame the first one has
+the API that can lose a photograph, and it only reaches a photo the first one has
 already thrown away.
 
 ### The trash
 
 A trashed photograph keeps **every byte it owns, exactly where it was**. There is
 no bucket versioning, no delete marker, no lifecycle rule and no scheduler:
-`deletedAt` on the record takes the frame out of `listLibrary`, unpicking the
+`deletedAt` on the record takes the photo out of `listLibrary`, unpicking the
 memberships takes it out of every roll, and `POST /api/photos/<id>/restore` puts
 both back from the `wasIn` list. Restoring is a record edit — it makes no S3 call
 at all, which is why the trash renders as a real contact sheet rather than a list
 of filenames.
 
 **What that costs, and it is the only thing it costs:** a signed derivative URL
-minted before the frame was trashed keeps resolving until it expires
+minted before the photo was trashed keeps resolving until it expires
 (`SHARE_TTL`, 12h), where destroying the photograph outright 404s it at once.
 Only a viewer who already had the share open holds one — the share stops listing
-the frame the moment its membership goes, and `shareDownload` re-checks
+the photo the moment its membership goes, and `shareDownload` re-checks
 membership per request, so no *new* URL can be minted for it. Emptying the trash
 is the sweep that does 404.
 
 **Nothing purges the trash on a timer.** That is deliberate — a 30-day clock you
-cannot see is a bill you find later — so the trash sheet prints its own frame
+cannot see is a bill you find later — so the trash sheet prints its own photo
 count and gigabytes, and *Destroy permanently* is the only thing that reclaims
 them.
 
@@ -72,9 +72,9 @@ adding a route that reads a photo.
 There are **two membership-reading routes and they fan out on opposite axes.**
 `POST /api/photos/memberships` takes a selection of photo ids and queries once per
 *photo* — it feeds the "3 already in this roll" note in the roll picker, and it is
-the wrong shape for the whole library (one query per frame). `GET /api/memberships`
+the wrong shape for the whole library (one query per photo). `GET /api/memberships`
 queries once per *folder* and returns every membership keyed by photo id, which is
-what All photos filters *unfiled* on and what tells the lightbox which rolls a frame
+what All photos filters *unfiled* on and what tells the lightbox which rolls a photo
 is in. Neither needs an IAM change; both are DynamoDB reads the API already holds.
 
 Membership cannot ride along on the library payload, and this is worth knowing
@@ -86,13 +86,13 @@ maintained inside the attach/detach transactions — is noted as the upgrade pat
 `DeleteCommand`s *outside* those transactions, so its cascade would have to maintain
 the set too, and every existing photo would need a backfill.
 
-`POST /api/photos/<id>/develop` re-runs the pipeline for one frame: it copies the
+`POST /api/photos/<id>/develop` re-runs the pipeline for one photo: it copies the
 photo's `orig/` key (or `raw/`, when there is no original) onto itself with
 `MetadataDirective: 'REPLACE'`, which re-fires the S3 notification. That is the
 operational note in the root `CLAUDE.md` as a route, so it needs no IAM change — the API already
 holds `bucket.grantReadWrite`. It writes nothing to the record: `derivedAt`
 belongs to derive. 202, not 200; the derivatives land seconds later and the UI
-polls. It cannot fix a RAW-only frame in a format with no preview extractor —
+polls. It cannot fix a RAW-only photo in a format with no preview extractor —
 `createUploads` names those in `noPreview` at upload time instead.
 
 `functions/` is `module: NodeNext`, so relative imports must carry a `.js`

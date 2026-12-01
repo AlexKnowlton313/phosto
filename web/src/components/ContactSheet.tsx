@@ -12,7 +12,7 @@ interface Props {
 }
 
 /**
- * How long a frame may sit undeveloped before the label stops claiming it is
+ * How long a photo may sit undeveloped before the label stops claiming it is
  * working on it. Matches `RollView`'s poll ceiling, so the sheet gives up
  * looking and starts saying STUCK at the same moment.
  */
@@ -39,24 +39,24 @@ function Frame({
 }) {
   const [loaded, setLoaded] = useState(false);
 
-  // Frame numbers run in shooting order, one-based, the way they do on a roll.
+  // Photo numbers run in shooting order, one-based, the way they do on a roll.
   const frameNumber = String(index + 1).padStart(2, '0');
 
   return (
-    // Cells stay a uniform 3:2 regardless of the frame's own aspect, which is how
+    // Cells stay a uniform 3:2 regardless of the photo's own aspect, which is how
     // a real contact sheet reads — every exposure the same rectangle. Portraits
     // are centre-cropped here and shown whole in the lightbox.
     <div className={big ? 'cell span-big' : 'cell'}>
       <button
         type="button"
-        className={`frame${selected ? ' frame-selected' : ''}`}
+        className={`photo${selected ? ' frame-selected' : ''}`}
         // Shift-click ranges only once the mode is on — outside it this button
         // opens the lightbox, and the checkmark is still the only way in.
         onClick={(e) => (selecting ? onToggle(e.shiftKey) : onOpen())}
         // Only a toggle while the mode is on; outside it this button opens a
         // dialog and announcing it as pressable would be a lie.
         aria-pressed={selecting ? selected : undefined}
-        aria-label={`${selecting ? 'Select' : 'Open'} frame ${frameNumber}, ${photo.basename}`}
+        aria-label={`${selecting ? 'Select' : 'Open'} photo ${frameNumber}, ${photo.basename}`}
       >
         {photo.ready ? (
           <img
@@ -92,14 +92,14 @@ function Frame({
         )}
       </button>
 
-      {/* A sibling rather than a child: the frame is already a button and one
+      {/* A sibling rather than a child: the photo is already a button and one
           cannot nest another, and this is the only way *into* selection mode. */}
       <button
         type="button"
         className="frame-check"
         onClick={(e) => onToggle(e.shiftKey)}
         aria-pressed={selected}
-        aria-label={`Select frame ${frameNumber}`}
+        aria-label={`Select photo ${frameNumber}`}
       >
         ✓
       </button>
@@ -109,8 +109,8 @@ function Frame({
 
 export function ContactSheet({ photos, selected, onOpen, onToggle, hearts = true }: Props) {
   // A favourite takes a 2x2 cell and the large derivative to fill it, so the
-  // frames the owner picked are the ones that jump out of a roll. Only when
-  // the sheet is mixed: on the Favourites sheet every frame would be big, and
+  // photos the owner picked are the ones that jump out of a roll. Only when
+  // the sheet is mixed: on the Favourites sheet every photo would be big, and
   // a sheet of all-big cells is just a sheet with fewer columns.
   const mixed = photos.some((p) => !p.favoritedAt);
   return (
@@ -149,7 +149,7 @@ export function ContactSheet({ photos, selected, onOpen, onToggle, hearts = true
 
 /**
  * Placeholder sheet while the photos are in flight. Cells surface one after the
- * other, and they carry frame numbers, so the
+ * other, and they carry photo numbers, so the
  * wait reads as a contact sheet developing rather than a generic shimmer. The
  * count is a guess — twelve fills a laptop viewport without pushing a long scroll
  * onto a phone, and the real sheet replaces it whole.
@@ -157,11 +157,11 @@ export function ContactSheet({ photos, selected, onOpen, onToggle, hearts = true
 export function SkeletonSheet() {
   return (
     <div className="mosaic-wrap">
-    <div className="mosaic sheet" aria-busy="true" aria-label="Developing frames">
+    <div className="mosaic sheet" aria-busy="true" aria-label="Developing photos">
       {Array.from({ length: 12 }, (_, index) => (
         <div
           key={index}
-          className="frame frame-skeleton"
+          className="photo frame-skeleton"
           style={{ animationDelay: `${index * 90}ms` }}
         >
           <span className="frame-no">{String(index + 1).padStart(2, '0')}</span>
@@ -174,14 +174,14 @@ export function SkeletonSheet() {
 
 /**
  * The sheet with nothing on it. Two different nothings, and telling them apart
- * is the point: a filter that excludes every frame must not read as a library
+ * is the point: a filter that excludes every photo must not read as a library
  * that lost them.
  */
 export function EmptySheet({
   isLibrary,
   isTrash,
   isFavorites,
-  /** Frames exist — the filters are what is hiding them. */
+  /** Photos exist — the filters are what is hiding them. */
   filtered,
   /** *In no roll* is the only filter on, so an empty result is good news. */
   unfiledOnly,
@@ -199,7 +199,7 @@ export function EmptySheet({
       <div className="empty">
         <h2>The trash is empty</h2>
         <p className="note">
-          Frames deleted from Photos wait here with their originals and RAWs
+          Photos you move to the trash wait here with their originals and RAWs
           intact, until you restore them or destroy them for good.
         </p>
       </div>
@@ -220,10 +220,10 @@ export function EmptySheet({
     <div className="empty">
       {filtered ? (
         <>
-          <h2>No frames match</h2>
+          <h2>No photos match</h2>
           <p className="note">
             {unfiledOnly
-              ? 'Every frame in the library is in at least one album.'
+              ? 'Every photo in the library is in at least one album.'
               : 'Nothing on this sheet fits the filters.'}
           </p>
         </>
@@ -233,8 +233,8 @@ export function EmptySheet({
           <p className="note">
             {isLibrary
               ? 'Add photos from Albums. JPEGs and RAFs with matching ' +
-                'filenames become one frame.'
-              : 'Nothing here yet. Select frames in Photos and add them to this album.'}
+                'filenames become one photo.'
+              : 'Nothing here yet. Select photos in Photos and add them to this album.'}
           </p>
         </>
       )}
@@ -298,13 +298,13 @@ export function EdgeHeader({
       </h1>
       <div className="edge-data">
         <span>
-          {photos.length} {photos.length === 1 ? 'frame' : 'frames'}
+          {photos.length} {photos.length === 1 ? 'photo' : 'photos'}
         </span>
         {range && <span>{range}</span>}
         {cameras.length === 1 && <span>{cameras[0]}</span>}
         {rawCount > 0 && <span>{rawCount} raw</span>}
       </div>
-      {/* Under the data line, not over it: the frame count is what the header is
+      {/* Under the data line, not over it: the photo count is what the header is
           for, and the note is the caption to it. Plain text, so the newlines the
           textarea allows are kept by CSS rather than by parsing anything. */}
       {note && <p className="edge-note">{note}</p>}

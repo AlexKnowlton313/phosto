@@ -50,7 +50,7 @@ export function Admin({
   // its selection does different things, but it is still a contact sheet.
   const isTrash = folderId === TRASH_ID;
   // Favourites is the third, and the thinnest: the same library read, narrowed
-  // to the frames carrying `favoritedAt`. It is not a folder for the same
+  // to the photos carrying `favoritedAt`. It is not a folder for the same
   // reason the other two are not — nothing on the server is keyed by it.
   const isFavorites = folderId === FAVORITES_ID;
 
@@ -133,7 +133,7 @@ export function Admin({
 
   return (
     <RollView
-      // Per roll, so leaving one throws its sheet, selection and open frame
+      // Per roll, so leaving one throws its sheet, selection and open photo
       // away rather than unsetting them one at a time on the way out.
       key={current.folderId}
       api={api}

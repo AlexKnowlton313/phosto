@@ -207,7 +207,7 @@ export class PhostoStack extends cdk.Stack {
       architecture: lambda.Architecture.ARM_64,
       // 1769 MB is exactly one vCPU — below it Lambda hands out a fraction, and
       // opening a share is CPU-bound: it signs a URL per derivative per photo,
-      // which is ~400 RSA operations for a 200-frame roll. At 512 MB that was
+      // which is ~400 RSA operations for a 200-photo roll. At 512 MB that was
       // ~1.6s of signing; here it is ~540ms, for about the same cost.
       memorySize: 1769,
       timeout: cdk.Duration.seconds(15),
@@ -225,7 +225,7 @@ export class PhostoStack extends cdk.Stack {
       entry: join(repoRoot, 'functions/derive/index.ts'),
       runtime: lambda.Runtime.NODEJS_24_X,
       architecture: lambda.Architecture.ARM_64,
-      // Decoding a 26MP frame and writing three sizes wants headroom; more memory
+      // Decoding a 26MP photo and writing three sizes wants headroom; more memory
       // also means more CPU, so this is usually cheaper per-photo, not dearer.
       memorySize: 2048,
       timeout: cdk.Duration.minutes(2),
@@ -385,7 +385,7 @@ function handler(event) {
           originRequestPolicy:
             cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
           // Opening a share returns a signed URL per derivative — ~189 KB of
-          // mostly-base64 for a 200-frame roll.
+          // mostly-base64 for a 200-photo roll.
           compress: true,
         },
         /*
@@ -445,7 +445,7 @@ function handler(event) {
     });
 
     /*
-     * Destroying a frame removes its bytes at the origin, but a POP that already
+     * Destroying a photo removes its bytes at the origin, but a POP that already
      * cached a derivative keeps serving it — they carry `immutable, max-age=1y`.
      * `deleteObjects()` in the API invalidates `/f/<photo>/*` for that, and
      * `invalidatePreviews()` does `/s/*` when a cover goes.
@@ -496,7 +496,7 @@ function handler(event) {
     // ----------------------------------------------------------------- alarms
 
     // Two of the ten CloudWatch gives away free. The first is the only thing that
-    // notices a frame failing to develop — there is no DLQ, Lambda retries an
+    // notices a photo failing to develop — there is no DLQ, Lambda retries an
     // async invoke twice and then drops it, and a photo with no derivatives is
     // otherwise indistinguishable from one still being worked on.
     if (config.alarmEmail) {
@@ -509,7 +509,7 @@ function handler(event) {
         .createAlarm(this, 'DeriveErrorsAlarm', {
           threshold: 1,
           evaluationPeriods: 1,
-          alarmDescription: 'A frame failed to develop',
+          alarmDescription: 'A photo failed to develop',
           // No invocations is the normal state here; missing data is not a fault.
           treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
         })
