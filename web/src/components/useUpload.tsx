@@ -20,23 +20,41 @@ const stemOf = (filename: string) => filename.replace(/\.[^.]+$/, '');
 /**
  * Slices a card dump into batches the upload route will accept.
  *
- * Grouped by basename first and packed whole: a pair split across two calls
- * becomes two photographs with different ids instead of one photo with
- * `hasRaw`, and nothing afterwards can put them back together.
+ * The route makes one photo per basename per call, which decides both rules
+ * here. A JPEG and its RAW travel together, or they become two photographs that
+ * nothing afterwards can pair back up. Two different shots with the same name
+ * (two cards, or a counter that rolled over) travel apart, or they become one
+ * photo and the second file overwrites the first.
+ *
+ * ponytail: same-named shots are told apart by a repeated filename, in time
+ * order. A RAW-only shot followed by a JPEG-only one of the same name still
+ * pairs up; compare `lastModified` gaps if a selection ever mixes those.
  */
 function batchFiles(files: File[]): File[][] {
-  const groups = new Map<string, File[]>();
-  for (const file of files) {
+  const shots = new Map<string, File[][]>();
+  for (const file of [...files].sort((a, b) => a.lastModified - b.lastModified)) {
     const stem = stemOf(file.name);
-    groups.set(stem, [...(groups.get(stem) ?? []), file]);
+    const same = shots.get(stem) ?? [];
+    shots.set(stem, same);
+    const last = same[same.length - 1];
+    // Case-insensitive because the storage key lowercases the extension.
+    const taken = last?.some((f) => f.name.toLowerCase() === file.name.toLowerCase());
+    if (last && !taken) last.push(file);
+    else same.push([file]);
   }
 
-  const batches: File[][] = [[]];
-  for (const group of groups.values()) {
-    if (batches[batches.length - 1].length + group.length > BATCH) batches.push([]);
-    batches[batches.length - 1].push(...group);
+  const batches: Array<{ files: File[]; stems: Set<string> }> = [];
+  for (const [stem, same] of shots) {
+    for (const shot of same) {
+      let batch = batches.find(
+        (b) => !b.stems.has(stem) && b.files.length + shot.length <= BATCH,
+      );
+      if (!batch) batches.push((batch = { files: [], stems: new Set() }));
+      batch.files.push(...shot);
+      batch.stems.add(stem);
+    }
   }
-  return batches;
+  return batches.map((b) => b.files);
 }
 
 interface UploadState {
@@ -72,10 +90,10 @@ export function useUpload({
   const { confirm, choose, prompt, dialog } = useDialog();
 
   /**
-   * "You have uploaded these names before." A basename match is a hint, not a
-   * fact — two cards really can both hold DSCF0001 — so this warns and lets the
-   * upload through. The realistic mistake it catches is the same card mounted
-   * twice.
+   * "You have uploaded these files before." Name and byte size together: cameras
+   * reuse names across cards, so a name alone says nothing. Still a hint and not
+   * a fact (uncompressed RAWs are all one size), so this warns and lets the
+   * upload through. The mistake it catches is the same card mounted twice.
    *
    * ponytail: one `listLibrary` per upload gesture rather than plumbing the
    * library through Admin into a view that otherwise has no use for it. Same
@@ -86,20 +104,20 @@ export function useUpload({
     const known = new Set(
       await api
         .listLibrary()
-        .then((r) => r.photos.map((p) => p.basename))
+        .then((r) => r.photos.flatMap((p) => (p.sizes ?? []).map((size) => `${p.basename}/${size}`)))
         .catch(() => []),
     );
-    const clash = [...new Set(list.map((f) => stemOf(f.name)))].filter((s) =>
-      known.has(s),
-    );
+    const clash = list
+      .filter((f) => known.has(`${stemOf(f.name)}/${f.size}`))
+      .map((f) => f.name);
     if (clash.length === 0) return true;
 
     return confirm({
-      title: `${clash.length} of these names are already in the library`,
+      title: `${clash.length} of these files look already uploaded`,
       body:
-        `${clash.slice(0, 3).join(', ')}${clash.length > 3 ? '…' : ''} — uploading ` +
-        'again stores a second copy of the bytes as separate photos. Only the ' +
-        'filenames are compared, so two cards can clash without being the same shot.',
+        `${clash.slice(0, 3).join(', ')}${clash.length > 3 ? '…' : ''} — the ` +
+        'library has files with the same name and size. Uploading again stores a ' +
+        'second copy as separate photos.',
       confirmLabel: 'Upload anyway',
     });
   };
@@ -155,10 +173,19 @@ export function useUpload({
       // One call per 200 files, in parallel: the batches share no record and no
       // roll counter, so nothing contends. A 512-photo card is three Lambda
       // invocations instead of a 400 that refused the whole selection.
-      const batches = await Promise.all(batchFiles(list).map((b) => api.requestUploads(b)));
+      const batches = await Promise.all(
+        batchFiles(list).map(async (files) => {
+          const res = await api.requestUploads(files);
+          // Matched inside the batch, the only place a filename is unique.
+          const byName = new Map(files.map((f) => [f.name, f]));
+          return {
+            noPreview: res.noPreview,
+            uploads: res.uploads.map((u) => ({ ...u, file: byName.get(u.filename) })),
+          };
+        }),
+      );
       const uploads = batches.flatMap((b) => b.uploads);
       const noPreview = batches.flatMap((b) => b.noPreview);
-      const byName = new Map(list.map((f) => [f.name, f]));
       const progress = new Array<number>(uploads.length).fill(0);
 
       setUpload({ total: uploads.length, done: 0, fraction: 0 });
@@ -177,10 +204,9 @@ export function useUpload({
         while (cursor < uploads.length) {
           const slot = cursor++;
           const item = uploads[slot];
-          const file = byName.get(item.filename);
-          if (!file) continue;
+          if (!item.file) continue;
 
-          await uploadFile(item.url, file, (fraction) => {
+          await uploadFile(item.url, item.file, (fraction) => {
             progress[slot] = fraction;
             report();
           });

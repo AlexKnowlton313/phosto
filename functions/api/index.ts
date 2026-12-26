@@ -176,6 +176,8 @@ const asAdmin = (photos: Photo[]) =>
       // share viewer get it (the sheet prints a favourite at 2x2), the trash
       // does not. The public homepage reads the flag on the server instead.
       favoritedAt: p.favoritedAt,
+      // What the upload flow compares, with the name, to spot a repeated file.
+      sizes: [p.originalBytes, p.rawBytes].filter((n) => n !== undefined),
     })),
   );
 

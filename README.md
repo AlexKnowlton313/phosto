@@ -79,7 +79,7 @@ aws cognito-idp admin-create-user --user-pool-id <POOL_ID> --username you@exampl
 Uploads happen in the admin UI, from the roll index — **Add photos**. JPEG and RAW
 files with a matching basename (`XT300024.JPG` + `.RAF`) become one photo. Drop a
 whole card on it: the client batches the selection to fit the upload route, warns
-if the filenames are already in the library, and offers to file the photos into a
+if files with the same name and size are already in the library, and offers to file the photos into a
 roll when they land. Declining leaves them in the library and in no roll — file
 them later from **All photos** with *Add to roll*, which can file them into a roll
 that does not exist yet. Photos are picked with the checkmark on a cell —

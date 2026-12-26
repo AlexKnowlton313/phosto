@@ -313,12 +313,17 @@ Through the admin UI only — *Add photos* on Photos or the album index, both
 `useUpload`, the single code path that can create a photograph. A card of any size goes in one gesture:
 the client slices it into 200-file calls (see `batchFiles` above).
 
-Before a byte moves it compares the picked filenames' stems against the
-library's basenames and warns if any already exist. A name match is a **hint,
-not a fact** — two cards can both hold `DSCF0001` — so it confirms rather than
-refuses. Nothing detects a true duplicate: that would need content hashing or an
-index on `basename`, and the realistic mistake is the same card mounted twice,
-which the name check catches.
+**Filenames are not unique and nothing may treat them as if they were.** Cameras
+reuse names across cards, so `photoId` is the only identity. `createUploads`
+pairs by basename *within one call*, so `batchFiles` puts two same-named shots
+from one selection in different calls; in the same call they would share a
+`photoId` and a key, and the second would overwrite the first.
+
+Before a byte moves the client compares each picked file's name **and byte size**
+against the library (`sizes`, on admin payloads only) and warns on a match. That
+is a **hint, not a fact** — uncompressed RAWs are all one size — so it confirms
+rather than refuses. The mistake it catches is the same card mounted twice; a
+true duplicate check would need content hashing.
 
 ## Operational notes
 

@@ -16,6 +16,8 @@ export interface PhotoView {
   /** Picked out by the owner, and when. Admin payloads only — a share viewer is
    * never told which photos are favourites. Absent means it is not one. */
   favoritedAt?: string;
+  /** Bytes of the original and the RAW, whichever exist. Admin payloads only. */
+  sizes?: number[];
   ready: boolean;
   hasRaw: boolean;
   canDownload: boolean;
